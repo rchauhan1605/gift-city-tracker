@@ -4,13 +4,26 @@ import Header from '../components/Header'
 import FundCard from '../components/FundCard'
 import FilterBar from '../components/FilterBar'
 import ConsultCTA from '../components/ConsultCTA'
-import { funds } from '../data/funds'
+import { supabase } from '../lib/supabase'
+import { mapFundData } from '../lib/dataMapper'
 
 // ─── SSG: Pre-render at build time for SEO ────────────────────────────
 export async function getStaticProps() {
+  const { data: rawFunds, error } = await supabase
+    .from('funds')
+    .select('*')
+    .eq('is_active', true)
+    .order('name');
+
+  if (error) {
+    console.error('Error fetching funds:', error);
+  }
+
+  const allFunds = (rawFunds || []).map(mapFundData);
+
   return {
     props: {
-      allFunds: funds,
+      allFunds,
       buildTime: new Date().toISOString(),
     },
     revalidate: 3600, // ISR: rebuild every hour
@@ -18,7 +31,7 @@ export async function getStaticProps() {
 }
 
 export default function Home({ allFunds }) {
-  const fundData = allFunds || funds // fallback if props missing
+  const fundData = allFunds || []
 
   const [filters, setFilters] = useState({
     status: 'all',

@@ -4,18 +4,44 @@ import { LineChart, Line, XAxis, YAxis, Tooltip as RTooltip, ResponsiveContainer
 import Header from '../../components/Header'
 import ConsultCTA from '../../components/ConsultCTA'
 import Tooltip from '../../components/Tooltip'
-import { funds, getFundById, RISK_COLORS } from '../../data/funds'
+import { supabase } from '../../lib/supabase'
+import { mapFundData } from '../../lib/dataMapper'
 
 // ─── SSG: Build every fund page at deploy time ────────────────────────
 export async function getStaticPaths() {
-  const paths = funds.map(f => ({ params: { slug: f.id } }))
-  return { paths, fallback: false }
+  const { data: funds, error } = await supabase
+    .from('funds')
+    .select('slug')
+    .eq('is_active', true);
+
+  if (error) {
+    console.error('Error fetching paths:', error);
+    return { paths: [], fallback: 'blocking' };
+  }
+
+  const paths = (funds || []).map(f => ({ params: { slug: f.slug } }))
+  return { paths, fallback: 'blocking' }
 }
 
 export async function getStaticProps({ params }) {
-  const fund = getFundById(params.slug)
-  if (!fund) return { notFound: true }
-  return { props: { fund }, revalidate: 3600 }
+  const { data: fund, error } = await supabase
+    .from('funds')
+    .select('*, nav_history(*)')
+    .eq('slug', params.slug)
+    .eq('is_active', true)
+    .order('nav_date', { referencedTable: 'nav_history', ascending: true })
+    .single();
+
+  if (error || !fund) {
+    return { notFound: true }
+  }
+
+  return { 
+    props: { 
+      fund: mapFundData(fund) 
+    }, 
+    revalidate: 3600 
+  }
 }
 
 function formatDate(dateStr) {
@@ -61,7 +87,10 @@ function CustomTooltip({ active, payload, label }) {
 }
 
 export default function FundPage({ fund }) {
-  const riskColor = RISK_COLORS[fund.risk] || 'text-gray-400'
+  const riskColor = fund.risk === 'Very High' ? 'text-red-400' : 
+                   fund.risk === 'High' ? 'text-orange-400' :
+                   fund.risk === 'Moderate-High' ? 'text-yellow-400' :
+                   fund.risk === 'Moderate' ? 'text-blue-400' : 'text-green-400'
   const hasChart = fund.navHistory && fund.navHistory.length > 1
 
   const statusLabel = { open: 'Open', nfo: 'NFO Active', closed: 'Closed', upcoming: 'Upcoming' }[fund.status]
@@ -294,19 +323,6 @@ export default function FundPage({ fund }) {
               Other GIFT City Funds
             </h2>
             <div className="flex flex-wrap gap-3">
-              {funds
-                .filter(f => f.id !== fund.id)
-                .slice(0, 4)
-                .map(f => (
-                  <Link
-                    key={f.id}
-                    href={`/fund/${f.id}`}
-                    className="rounded-lg border transition-colors hover:border-gold-500"
-                    style={{ background: '#122040', borderColor: '#1E3358', color: '#8A9BBB', fontSize: '15px', padding: '12px 20px', minHeight: '48px', display: 'inline-flex', alignItems: 'center' }}
-                  >
-                    {f.shortName}
-                  </Link>
-                ))}
               <Link
                 href="/"
                 className="rounded-lg border transition-colors"

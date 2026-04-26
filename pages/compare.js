@@ -3,11 +3,24 @@ import { useState, useMemo } from 'react'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
 import Header from '../components/Header'
 import ConsultCTA from '../components/ConsultCTA'
-import { funds, RISK_COLORS } from '../data/funds'
+import { supabase } from '../lib/supabase'
+import { mapFundData } from '../lib/dataMapper'
 
 export async function getStaticProps() {
+  const { data: rawFunds, error } = await supabase
+    .from('funds')
+    .select('*, nav_history(*)')
+    .eq('is_active', true)
+    .order('nav_date', { referencedTable: 'nav_history', ascending: true });
+
+  if (error) {
+    console.error('Error fetching funds for comparison:', error);
+  }
+
+  const allFunds = (rawFunds || []).map(mapFundData);
+
   return {
-    props: { allFunds: funds },
+    props: { allFunds },
     revalidate: 3600,
   }
 }
@@ -59,7 +72,7 @@ function CustomTooltip({ active, payload, label }) {
 }
 
 export default function ComparePage({ allFunds }) {
-  const fundData = allFunds || funds
+  const fundData = allFunds || []
   const [fund1Id, setFund1Id] = useState('')
   const [fund2Id, setFund2Id] = useState('')
 
