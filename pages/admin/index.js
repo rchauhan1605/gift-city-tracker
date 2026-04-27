@@ -13,7 +13,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
-import { getAdminSession } from '../api/admin/auth';
 
 // ─── Design tokens (matching your site) ──────────────────────
 const colors = {
