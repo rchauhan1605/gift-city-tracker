@@ -39,7 +39,7 @@ export default async function handler(req, res) {
     // 1. Get all active funds with ISINs
     const { data: funds, error: fetchError } = await supabaseAdmin
       .from('funds')
-      .select('id, slug, isin, name, current_nav, nav_source')
+      .select('id, slug, isin, name, amc, current_nav, nav_source')
       .eq('is_active', true);
 
     if (fetchError) throw fetchError;
