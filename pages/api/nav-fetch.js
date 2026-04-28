@@ -10,10 +10,11 @@
 
 import { getAdminClient } from '../../lib/supabase';
 import { fetchAllNavs } from '../../lib/navFetcher';
+import { getAdminSession } from './admin/auth';
 
 export default async function handler(req, res) {
   // Security: only allow GET from Vercel cron (has Authorization header)
-  // or from admin dashboard (sends CRON_SECRET)
+  // or from admin dashboard (sends CRON_SECRET or has valid session)
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
@@ -25,8 +26,10 @@ export default async function handler(req, res) {
   const isVercelCron = authHeader === `Bearer ${cronSecret}`;
   // Admin dashboard sends the secret directly
   const isAdminTrigger = req.headers['x-admin-secret'] === cronSecret;
+  // Or has a valid admin session cookie
+  const hasSession = !!getAdminSession(req);
 
-  if (!isVercelCron && !isAdminTrigger && process.env.NODE_ENV === 'production') {
+  if (!isVercelCron && !isAdminTrigger && !hasSession && process.env.NODE_ENV === 'production') {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
