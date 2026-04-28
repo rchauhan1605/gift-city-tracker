@@ -1,8 +1,8 @@
 {
-  "crons": [
-    {
-      "path": "/api/nav-fetch",
-      "schedule": "0 10 * * 1-5"
-    }
-  ]
+    "crons": [
+          {
+                  "path": "/api/nav-fetch",
+                  "schedule": "30 14 * * 1-5"
+          }
+    ]
 }
