@@ -1,5 +1,4 @@
 {
-<<<<<<< HEAD
   "crons": [
     {
       "path": "/api/nav-fetch",
@@ -7,12 +6,3 @@
     }
   ]
 }
-=======
-    "crons": [
-          {
-                  "path": "/api/nav-fetch",
-                  "schedule": "30 14 * * 1-5"
-          }
-    ]
-}
->>>>>>> fdd1703732421d2d79dd50b726fd3c3977da1efb
