@@ -72,6 +72,10 @@ export default async function handler(req, res) {
       // Build fund update row
       updates.push({
         id: fund.id,
+        slug: fund.slug,
+        name: fund.name,
+        amc: fund.amc,
+        isin: fund.isin,
         current_nav: result.nav,
         nav_date: navDate,
         nav_source: result.source,
