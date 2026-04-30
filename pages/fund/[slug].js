@@ -40,7 +40,7 @@ export async function getStaticProps({ params }) {
     props: { 
       fund: mapFundData(fund) 
     }, 
-    revalidate: 3600 
+    revalidate: 60 // ISR: rebuild every 60 seconds for near-realtime NAV updates
   }
 }
 

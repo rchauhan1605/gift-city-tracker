@@ -26,7 +26,7 @@ export async function getStaticProps() {
       allFunds,
       buildTime: new Date().toISOString(),
     },
-    revalidate: 3600, // ISR: rebuild every hour
+    revalidate: 60, // ISR: rebuild every 60 seconds for near-realtime NAV updates
   }
 }
 

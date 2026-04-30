@@ -1,6 +1,14 @@
 import Link from 'next/link'
 import Tooltip from './Tooltip'
-import { RISK_COLORS } from '../data/funds'
+
+// Inlined from data/funds.js to remove legacy static file dependency
+const RISK_COLORS = {
+  'Low': 'text-green-400',
+  'Moderate': 'text-blue-400',
+  'Moderate-High': 'text-yellow-400',
+  'High': 'text-orange-400',
+  'Very High': 'text-red-400',
+}
 
 function ReturnBadge({ label, value }) {
   if (value === null || value === undefined) {

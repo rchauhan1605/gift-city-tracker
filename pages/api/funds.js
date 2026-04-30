@@ -17,7 +17,7 @@ export default async function handler(req, res) {
     }
     const { data: funds, error } = await supabase.from('funds').select('*').eq('is_active', true).order('name');
     if (error) throw error;
-    res.setHeader('Cache-Control', 's-maxage=1800, stale-while-revalidate=3600');
+    res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
     return res.status(200).json({ funds: funds || [] });
   } catch (error) {
     return res.status(500).json({ error: 'Failed to fetch funds', details: error.message });

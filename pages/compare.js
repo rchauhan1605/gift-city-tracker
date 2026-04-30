@@ -21,7 +21,7 @@ export async function getStaticProps() {
 
   return {
     props: { allFunds },
-    revalidate: 3600,
+    revalidate: 60, // ISR: rebuild every 60 seconds for near-realtime NAV updates
   }
 }
 

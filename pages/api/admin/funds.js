@@ -141,6 +141,8 @@ export default async function handler(req, res) {
   if (req.method === 'PATCH') {
     const { id, nav, nav_date, notes } = req.body;
 
+    console.log('[PATCH /api/admin/funds] Incoming request body:', JSON.stringify(req.body));
+
     if (!id || !nav) return res.status(400).json({ error: 'id and nav are required' });
 
     const today = nav_date || new Date().toISOString().split('T')[0];
@@ -152,6 +154,8 @@ export default async function handler(req, res) {
       .eq('id', id)
       .select()
       .single();
+
+    console.log('[PATCH /api/admin/funds] Supabase response:', { data, error });
 
     if (error) return res.status(500).json({ error: error.message });
 
