@@ -13,6 +13,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
+import { mutate } from 'swr';
 
 // ─── Design tokens (matching your site) ──────────────────────
 const colors = {
@@ -218,6 +219,7 @@ function ManualNavForm({ fund, onSaved }) {
       });
       if (res.ok) {
         onSaved();
+        mutate('/api/funds'); // instantly refresh admin fund list
         setNav('');
         setNotes('');
       }

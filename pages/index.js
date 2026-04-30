@@ -1,5 +1,7 @@
 import Head from 'next/head'
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
+import useSWR, { mutate } from 'swr'
+import { fetcher } from '../lib/fetcher'
 import Header from '../components/Header'
 import FundCard from '../components/FundCard'
 import FilterBar from '../components/FilterBar'
@@ -26,12 +28,37 @@ export async function getStaticProps() {
       allFunds,
       buildTime: new Date().toISOString(),
     },
-    revalidate: 60, // ISR: rebuild every 60 seconds for near-realtime NAV updates
+    revalidate: 30, // ISR: rebuild every 30 seconds as fallback
   }
 }
 
-export default function Home({ allFunds }) {
-  const fundData = allFunds || []
+export default function Home({ allFunds: initialFunds }) {
+  const { data } = useSWR('/api/funds', fetcher, {
+    fallbackData: { funds: initialFunds },
+    refreshInterval: 5000,        // poll every 5 seconds as backup
+    revalidateOnFocus: true,      // refetch when user switches back to tab
+    revalidateOnReconnect: true,  // refetch when internet reconnects
+  });
+
+  const fundData = data?.funds || initialFunds;
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('funds-realtime')
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'funds' },
+        () => {
+          // immediately tell SWR to refetch
+          mutate('/api/funds');
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   const [filters, setFilters] = useState({
     status: 'all',

@@ -1,6 +1,9 @@
 import Head from 'next/head'
 import Link from 'next/link'
 import { LineChart, Line, XAxis, YAxis, Tooltip as RTooltip, ResponsiveContainer, CartesianGrid, Area, AreaChart } from 'recharts'
+import { useEffect } from 'react'
+import useSWR, { mutate } from 'swr'
+import { fetcher } from '../../lib/fetcher'
 import Header from '../../components/Header'
 import ConsultCTA from '../../components/ConsultCTA'
 import Tooltip from '../../components/Tooltip'
@@ -40,7 +43,7 @@ export async function getStaticProps({ params }) {
     props: { 
       fund: mapFundData(fund) 
     }, 
-    revalidate: 60 // ISR: rebuild every 60 seconds for near-realtime NAV updates
+    revalidate: 30 // ISR: rebuild every 30 seconds as fallback
   }
 }
 
@@ -86,7 +89,35 @@ function CustomTooltip({ active, payload, label }) {
   return null
 }
 
-export default function FundPage({ fund }) {
+export default function FundPage({ fund: initialFund }) {
+  const { data } = useSWR(
+    `/api/funds?slug=${initialFund.slug}`,
+    fetcher,
+    {
+      fallbackData: { fund: initialFund },
+      refreshInterval: 5000,
+      revalidateOnFocus: true,
+    }
+  );
+
+  const fund = data?.fund || initialFund;
+
+  useEffect(() => {
+    const channel = supabase
+      .channel(`fund-realtime-${fund.slug}`)
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'funds', filter: `slug=eq.${fund.slug}` },
+        () => {
+          mutate(`/api/funds?slug=${fund.slug}`);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [fund.slug]);
   const riskColor = fund.risk === 'Very High' ? 'text-red-400' : 
                    fund.risk === 'High' ? 'text-orange-400' :
                    fund.risk === 'Moderate-High' ? 'text-yellow-400' :

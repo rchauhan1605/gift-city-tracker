@@ -1,5 +1,7 @@
 import Head from 'next/head'
 import { useState, useMemo } from 'react'
+import useSWR from 'swr'
+import { fetcher } from '../lib/fetcher'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
 import Header from '../components/Header'
 import ConsultCTA from '../components/ConsultCTA'
@@ -21,7 +23,7 @@ export async function getStaticProps() {
 
   return {
     props: { allFunds },
-    revalidate: 60, // ISR: rebuild every 60 seconds for near-realtime NAV updates
+    revalidate: 30, // ISR: rebuild every 30 seconds as fallback
   }
 }
 
@@ -71,8 +73,13 @@ function CustomTooltip({ active, payload, label }) {
   return null
 }
 
-export default function ComparePage({ allFunds }) {
-  const fundData = allFunds || []
+export default function ComparePage({ allFunds: initialFunds }) {
+  const { data } = useSWR('/api/funds', fetcher, {
+    fallbackData: { funds: initialFunds },
+    refreshInterval: 5000,
+    revalidateOnFocus: true,
+  });
+  const fundData = data?.funds || initialFunds;
   const [fund1Id, setFund1Id] = useState('')
   const [fund2Id, setFund2Id] = useState('')
 
