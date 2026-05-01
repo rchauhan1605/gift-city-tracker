@@ -59,13 +59,23 @@ export default function FundCard({ fund }) {
   const riskColor = RISK_COLORS[fund.risk] || 'text-gray-400'
 
   return (
-    <div className="fund-card rounded-xl border flex flex-col" style={{ background: '#122040', borderColor: '#1E3358', padding: '28px' }}>
+    <div className="fund-card rounded-xl border flex flex-col" style={{ background: '#122040', borderColor: '#1E3358', padding: '28px', height: '100%' }}>
       {/* Top row: AMC + Status */}
       <div className="flex items-start justify-between mb-4 gap-3">
         <div>
           <div className="font-medium mb-1" style={{ color: '#C9A84C', fontSize: '14px' }}>{fund.amc}</div>
           <Link href={`/fund/${fund.id}`}>
-            <h3 className="font-semibold leading-snug" style={{ color: '#F0EDE6', fontFamily: 'DM Sans', fontSize: '19px', lineHeight: 1.4 }}>
+            <h3 className="font-semibold leading-snug" style={{ 
+              color: '#F0EDE6', 
+              fontFamily: 'DM Sans', 
+              fontSize: '19px', 
+              lineHeight: 1.4,
+              minHeight: '60px',
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden'
+            }}>
               {fund.name}
             </h3>
           </Link>
@@ -143,16 +153,13 @@ export default function FundCard({ fund }) {
         </div>
       )}
 
-      {/* Spacer to push CTA to bottom */}
-      <div className="flex-1" />
-
       {/* Actions row */}
-      <div className="mt-5 flex flex-col sm:flex-row gap-3">
+      <div className="mt-auto flex flex-col sm:flex-row gap-3">
         <Link href={`/fund/${fund.id}`} className="fund-card-cta" style={{ background: 'transparent', border: '1.5px solid #C9A84C', color: '#C9A84C' }}>
           View Details →
         </Link>
         <a
-          href={fund.consultUrl || 'https://thefynprint.com/assist'}
+          href={fund.consultUrl || 'https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment'}
           target="_blank"
           rel="noopener noreferrer"
           className="fund-card-cta"

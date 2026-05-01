@@ -27,7 +27,7 @@ export default function Header() {
 
         {/* Desktop CTA */}
         <a
-          href="https://thefynprint.com/assist"
+          href="https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment"
           target="_blank"
           rel="noopener noreferrer"
           className="hidden sm:inline-flex items-center gap-2 rounded-lg font-semibold transition-colors hover:opacity-90"
@@ -82,7 +82,7 @@ export default function Header() {
             </Link>
           ))}
           <a
-            href="https://thefynprint.com/assist"
+            href="https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment"
             target="_blank"
             rel="noopener noreferrer"
             className="block rounded-lg font-semibold text-center mt-3"

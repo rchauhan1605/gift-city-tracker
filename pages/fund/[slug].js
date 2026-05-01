@@ -43,7 +43,7 @@ export async function getStaticProps({ params }) {
     props: { 
       fund: mapFundData(fund) 
     }, 
-    revalidate: 30 // ISR: rebuild every 30 seconds as fallback
+    revalidate: 60 // ISR: rebuild every 60 seconds for faster updates
   }
 }
 
@@ -225,7 +225,7 @@ export default function FundPage({ fund: initialFund }) {
             {/* CTA row */}
             <div className="mt-6 flex flex-wrap gap-4">
               <a
-                href={fund.consultUrl || 'https://thefynprint.com/assist'}
+                href={fund.consultUrl || 'https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment'}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="fund-card-cta"

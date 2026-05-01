@@ -270,7 +270,7 @@ export default function Home({ allFunds: initialFunds }) {
                 </h2>
                 <span className="badge-nfo rounded-full" style={{ fontSize: '13px', padding: '4px 12px' }}>Act before closing date</span>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6" style={{ alignItems: 'stretch' }}>
                 {nfoFunds.map(fund => <FundCard key={fund.id} fund={fund} />)}
               </div>
             </section>
@@ -293,7 +293,7 @@ export default function Home({ allFunds: initialFunds }) {
                 <p style={{ fontSize: '18px' }}>No funds match your filters. Try adjusting your search.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6" style={{ alignItems: 'stretch' }}>
                 {filteredFunds
                   .filter(f => filters.status === 'all' ? f.status !== 'nfo' : true)
                   .map(fund => <FundCard key={fund.id} fund={fund} />)}

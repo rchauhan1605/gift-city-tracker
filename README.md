@@ -97,7 +97,7 @@ In `data/funds.js`, add a new object to the `funds` array:
     { date: "2024-08", nav: 9.45 },  // Monthly NAV for chart
     // ...
   ],
-  consultUrl: "https://thefynprint.com/assist",
+  consultUrl: "https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment",
 }
 ```
 

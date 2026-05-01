@@ -86,11 +86,12 @@ export default async function handler(req, res) {
     }
 
     // Audit log
-    await supabase.from('fund_updates').insert({
+    await supabase.from('audit_log').insert({
       fund_id: data.id,
-      update_type: 'fund_added',
-      new_value: data,
-      updated_by: 'admin',
+      fund_name: data.name,
+      field_changed: 'ALL',
+      old_value: 'NEW FUND',
+      new_value: `Added ${data.name} (${data.slug})`,
     });
 
     return res.status(201).json({ fund: data });
@@ -124,14 +125,31 @@ export default async function handler(req, res) {
 
     if (error) return res.status(500).json({ error: error.message });
 
-    // Audit log
-    await supabase.from('fund_updates').insert({
-      fund_id: id,
-      update_type: 'fund_edited',
-      old_value: current,
-      new_value: data,
-      updated_by: 'admin',
-    });
+    // Audit log - detect changed fields
+    const changedFields = [];
+    for (const key in updates) {
+      if (JSON.stringify(current[key]) !== JSON.stringify(data[key])) {
+        changedFields.push(key);
+        await supabase.from('audit_log').insert({
+          fund_id: id,
+          fund_name: data.name,
+          field_changed: key,
+          old_value: String(current[key]),
+          new_value: String(data[key]),
+        });
+      }
+    }
+
+    if (changedFields.length === 0) {
+      // Fallback if something was updated but not detected by simple comparison
+      await supabase.from('audit_log').insert({
+        fund_id: id,
+        fund_name: data.name,
+        field_changed: 'Metadata',
+        old_value: 'Multiple fields',
+        new_value: 'Updated',
+      });
+    }
 
     return res.status(200).json({ fund: data });
   }
@@ -141,9 +159,10 @@ export default async function handler(req, res) {
   if (req.method === 'PATCH') {
     const { id, nav, nav_date, notes } = req.body;
 
-    console.log('[PATCH /api/admin/funds] Incoming request body:', JSON.stringify(req.body));
-
     if (!id || !nav) return res.status(400).json({ error: 'id and nav are required' });
+
+    // Get old value for audit
+    const { data: current } = await supabase.from('funds').select('current_nav, name').eq('id', id).single();
 
     const today = nav_date || new Date().toISOString().split('T')[0];
 
@@ -155,8 +174,6 @@ export default async function handler(req, res) {
       .select()
       .single();
 
-    console.log('[PATCH /api/admin/funds] Supabase response:', { data, error });
-
     if (error) return res.status(500).json({ error: error.message });
 
     // Save to nav_history
@@ -166,12 +183,12 @@ export default async function handler(req, res) {
     );
 
     // Audit log
-    await supabase.from('fund_updates').insert({
+    await supabase.from('audit_log').insert({
       fund_id: id,
-      update_type: 'nav_manual',
-      new_value: { nav: parseFloat(nav), date: today },
-      updated_by: 'admin',
-      notes: notes || null,
+      fund_name: data.name,
+      field_changed: 'NAV',
+      old_value: String(current?.current_nav || '—'),
+      new_value: String(nav),
     });
 
     return res.status(200).json({ fund: data });

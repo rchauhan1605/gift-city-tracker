@@ -150,9 +150,36 @@ const S = {
       source === 'mfapi'  ? '#60A5FA' :
       colors.red,
   }),
+  table: {
+    width: '100%',
+    borderCollapse: 'collapse',
+    fontSize: '13px',
+  },
+  th: {
+    textAlign: 'left',
+    padding: '12px 8px',
+    borderBottom: `1px solid ${colors.border}`,
+    color: colors.muted,
+    fontSize: '11px',
+    textTransform: 'uppercase',
+    letterSpacing: '0.08em',
+  },
+  td: {
+    padding: '12px 8px',
+    borderBottom: `1px solid ${colors.border}`,
+    color: colors.text,
+  },
 };
 
 // ─── Sub-components ───────────────────────────────────────────
+
+async function triggerRevalidate(slug) {
+  try {
+    await fetch(`/api/revalidate?slug=${slug}`);
+  } catch (err) {
+    console.error('Revalidation failed:', err);
+  }
+}
 
 function NavRefreshButton({ onRefreshed }) {
   const [loading, setLoading] = useState(false);
@@ -219,6 +246,7 @@ function ManualNavForm({ fund, onSaved }) {
       });
       if (res.ok) {
         onSaved();
+        await triggerRevalidate(fund.slug);
         mutate('/api/funds'); // instantly refresh admin fund list
         setNav('');
         setNotes('');
@@ -296,6 +324,7 @@ function AddFundForm({ onAdded }) {
         setError(data.error || 'Failed to add fund');
       } else {
         setOpen(false);
+        await triggerRevalidate(form.slug);
         setForm({ slug: '', name: '', amc: '', isin: '', status: 'OPEN', type: 'equity', risk_level: 'Moderate', currency: 'USD', min_investment: 500000, description: '', benchmark: '', fund_manager: '' });
         onAdded();
       }
@@ -395,8 +424,171 @@ function AddFundForm({ onAdded }) {
   );
 }
 
+function EditFundForm({ fund, onSaved, onCancel }) {
+  const [form, setForm] = useState({
+    name: fund.name || '',
+    amc: fund.amc || '',
+    type: fund.type || 'equity',
+    subtype: fund.subtype || '',
+    status: (fund.status || 'open').toLowerCase(),
+    description: fund.description || '',
+    highlights: (fund.highlights || []).join(', '),
+    risk_level: fund.risk_level || 'Moderate',
+    expense_ratio: fund.expense_ratio || '',
+    benchmark: fund.benchmark || '',
+    aum_usd: fund.aum_usd || '',
+    isin: fund.isin || '',
+    nfo_opens: fund.nfo_opens || '',
+    nfo_closes: fund.nfo_closes || '',
+    nfo_price: fund.nfo_price || 10,
+    closed_reason: fund.closed_reason || '',
+    min_investment: fund.min_investment || 500000,
+  });
+  const [saving, setSaving] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState('');
+
+  function set(key, value) {
+    setForm(f => ({ ...f, [key]: value }));
+  }
+
+  async function handleSave() {
+    setSaving(true);
+    setError('');
+    try {
+      const highlightsArray = form.highlights.split(',').map(s => s.trim()).filter(Boolean);
+      const res = await fetch('/api/admin/funds', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, id: fund.id, highlights: highlightsArray }),
+      });
+      if (res.ok) {
+        setSuccess(true);
+        setTimeout(async () => {
+          await triggerRevalidate(fund.slug);
+          onSaved();
+        }, 1500);
+      } else {
+        const data = await res.json();
+        setError(data.error || 'Failed to update fund');
+      }
+    } catch {
+      setError('Network error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div style={{ ...S.card, marginTop: '16px' }}>
+      <h2 style={S.h2}>Edit Fund: {fund.name}</h2>
+      {success && <p style={{ color: colors.green, marginBottom: '16px', fontWeight: 'bold' }}>✓ Changes saved successfully!</p>}
+      {error && <p style={{ color: colors.red, marginBottom: '16px' }}>{error}</p>}
+      
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
+        <div>
+          <label style={S.label}>Fund Name</label>
+          <input style={S.input} value={form.name} onChange={e => set('name', e.target.value)} />
+        </div>
+        <div>
+          <label style={S.label}>AMC Name</label>
+          <input style={S.input} value={form.amc} onChange={e => set('amc', e.target.value)} />
+        </div>
+        <div>
+          <label style={S.label}>Type</label>
+          <select style={S.select} value={form.type} onChange={e => set('type', e.target.value)}>
+            <option value="equity">Equity</option>
+            <option value="debt">Debt</option>
+            <option value="multi-asset">Multi-Asset</option>
+            <option value="real estate">Real Estate</option>
+          </select>
+        </div>
+        <div>
+          <label style={S.label}>Subtype</label>
+          <input style={S.input} value={form.subtype} onChange={e => set('subtype', e.target.value)} />
+        </div>
+        <div>
+          <label style={S.label}>Status</label>
+          <select style={S.select} value={form.status} onChange={e => set('status', e.target.value)}>
+            <option value="open">Open</option>
+            <option value="nfo">NFO</option>
+            <option value="closed">Closed</option>
+            <option value="upcoming">Upcoming</option>
+          </select>
+        </div>
+        <div>
+          <label style={S.label}>Risk Level</label>
+          <select style={S.select} value={form.risk_level} onChange={e => set('risk_level', e.target.value)}>
+            <option value="Low">Low</option>
+            <option value="Moderate">Moderate</option>
+            <option value="Moderate-High">Moderate-High</option>
+            <option value="High">High</option>
+            <option value="Very High">Very High</option>
+          </select>
+        </div>
+        <div>
+          <label style={S.label}>Expense Ratio (%)</label>
+          <input style={S.input} type="number" step="0.01" value={form.expense_ratio} onChange={e => set('expense_ratio', e.target.value)} />
+        </div>
+        <div>
+          <label style={S.label}>Benchmark</label>
+          <input style={S.input} value={form.benchmark} onChange={e => set('benchmark', e.target.value)} />
+        </div>
+        <div>
+          <label style={S.label}>AUM (USD Cr)</label>
+          <input style={S.input} type="number" value={form.aum_usd} onChange={e => set('aum_usd', e.target.value)} />
+        </div>
+        <div>
+          <label style={S.label}>ISIN</label>
+          <input style={S.input} value={form.isin} onChange={e => set('isin', e.target.value)} />
+        </div>
+        <div>
+          <label style={S.label}>Min Investment (₹)</label>
+          <input style={S.input} type="number" value={form.min_investment} onChange={e => set('min_investment', e.target.value)} />
+        </div>
+      </div>
+
+      {form.status === 'nfo' && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0 16px' }}>
+          <div>
+            <label style={S.label}>NFO Opens</label>
+            <input style={S.input} type="date" value={form.nfo_opens} onChange={e => set('nfo_opens', e.target.value)} />
+          </div>
+          <div>
+            <label style={S.label}>NFO Closes</label>
+            <input style={S.input} type="date" value={form.nfo_closes} onChange={e => set('nfo_closes', e.target.value)} />
+          </div>
+          <div>
+            <label style={S.label}>NFO Price ($)</label>
+            <input style={S.input} type="number" value={form.nfo_price} onChange={e => set('nfo_price', e.target.value)} />
+          </div>
+        </div>
+      )}
+
+      {form.status === 'closed' && (
+        <div>
+          <label style={S.label}>Closed Reason</label>
+          <input style={S.input} value={form.closed_reason} onChange={e => set('closed_reason', e.target.value)} />
+        </div>
+      )}
+
+      <label style={S.label}>Description</label>
+      <textarea style={{ ...S.input, minHeight: '100px' }} value={form.description} onChange={e => set('description', e.target.value)} />
+
+      <label style={S.label}>Highlights (comma separated)</label>
+      <input style={S.input} value={form.highlights} onChange={e => set('highlights', e.target.value)} />
+
+      <div style={{ display: 'flex', gap: '12px' }}>
+        <button onClick={handleSave} disabled={saving} style={S.btnGold}>{saving ? 'Saving...' : 'Save Changes'}</button>
+        <button onClick={onCancel} style={S.btnOutline}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
 function FundRow({ fund, onUpdate }) {
   const [showManualNav, setShowManualNav] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
 
   const navColor = fund.nav_source === 'amfi'   ? colors.green
                  : fund.nav_source === 'mfapi'  ? '#60A5FA'
@@ -455,6 +647,12 @@ function FundRow({ fund, onUpdate }) {
         >
           Enter NAV
         </button>
+        <button
+          onClick={() => setShowEdit(!showEdit)}
+          style={{ ...S.btnOutline, fontSize: '11px', padding: '6px 12px', color: colors.gold, borderColor: colors.gold }}
+        >
+          Edit Details
+        </button>
         <a
           href={`/fund/${fund.slug}`}
           target="_blank"
@@ -468,6 +666,73 @@ function FundRow({ fund, onUpdate }) {
       {showManualNav && (
         <div style={{ gridColumn: '1 / -1' }}>
           <ManualNavForm fund={fund} onSaved={() => { setShowManualNav(false); onUpdate(); }} />
+        </div>
+      )}
+
+      {showEdit && (
+        <div style={{ gridColumn: '1 / -1' }}>
+          <EditFundForm fund={fund} onSaved={() => { setShowEdit(false); onUpdate(); }} onCancel={() => setShowEdit(false)} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AuditLogSection() {
+  const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  async function fetchLogs() {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/admin/audit');
+      const data = await res.json();
+      setLogs(data.logs || []);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchLogs();
+    // Poll for changes every 30s
+    const interval = setInterval(fetchLogs, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div style={S.card}>
+      <h2 style={S.h2}>Recent Activity</h2>
+      {loading && logs.length === 0 ? <p style={{ color: colors.muted }}>Loading logs...</p> : (
+        <div style={{ overflowX: 'auto' }}>
+          <table style={S.table}>
+            <thead>
+              <tr>
+                <th style={S.th}>Date & Time</th>
+                <th style={S.th}>Fund Name</th>
+                <th style={S.th}>Field Changed</th>
+                <th style={S.th}>Old Value</th>
+                <th style={S.th}>New Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {logs.length === 0 ? (
+                <tr>
+                  <td colSpan="5" style={{ ...S.td, textAlign: 'center', color: colors.muted }}>No activity logged yet.</td>
+                </tr>
+              ) : (
+                logs.map(log => (
+                  <tr key={log.id}>
+                    <td style={S.td}>{new Date(log.created_at).toLocaleString('en-IN')}</td>
+                    <td style={S.td}>{log.fund_name}</td>
+                    <td style={S.td}>{log.field_changed}</td>
+                    <td style={{ ...S.td, color: colors.muted }}>{log.old_value || '—'}</td>
+                    <td style={{ ...S.td, color: colors.gold }}>{log.new_value || '—'}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
@@ -607,6 +872,9 @@ export default function AdminDashboard({ initialFunds }) {
               <FundRow key={fund.id} fund={fund} onUpdate={fetchFunds} />
             ))}
           </div>
+
+          {/* Audit Log */}
+          <AuditLogSection />
 
           <p style={{ color: colors.muted, fontSize: '12px', textAlign: 'center' }}>
             Gift City Tracker Admin — Thefynprint.com

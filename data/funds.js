@@ -50,7 +50,7 @@ export const funds = [
       { date: "2026-03", nav: 10.87 },
       { date: "2026-04", nav: 11.24 },
     ],
-    consultUrl: "https://thefynprint.com/assist",
+    consultUrl: "https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment",
   },
   {
     id: "ppfas-nasdaq-100",
@@ -89,7 +89,7 @@ export const funds = [
       { date: "2026-02", nav: 14.20 },
       { date: "2026-04", nav: 14.87 },
     ],
-    consultUrl: "https://thefynprint.com/assist",
+    consultUrl: "https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment",
   },
   {
     id: "ppfas-sp500",
@@ -125,7 +125,7 @@ export const funds = [
       { date: "2025-12", nav: 12.60 },
       { date: "2026-04", nav: 12.34 },
     ],
-    consultUrl: "https://thefynprint.com/assist",
+    consultUrl: "https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment",
   },
   {
     id: "baroda-bnp-us-smallcap",
@@ -161,7 +161,7 @@ export const funds = [
       { date: "2025-06", nav: 10.78 },
       { date: "2026-04", nav: 10.82 },
     ],
-    consultUrl: "https://thefynprint.com/assist",
+    consultUrl: "https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment",
   },
   {
     id: "mirae-global-allocation",
@@ -196,7 +196,7 @@ export const funds = [
       { date: "2025-06", nav: 11.58 },
       { date: "2026-04", nav: 11.65 },
     ],
-    consultUrl: "https://thefynprint.com/assist",
+    consultUrl: "https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment",
   },
   {
     id: "edelweiss-greater-china",
@@ -232,7 +232,7 @@ export const funds = [
       { date: "2025-06", nav: 9.80 },
       { date: "2026-04", nav: 9.87 },
     ],
-    consultUrl: "https://thefynprint.com/assist",
+    consultUrl: "https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment",
   },
   {
     id: "hdfc-developed-markets",
@@ -264,7 +264,7 @@ export const funds = [
       { date: "2025-10", nav: 10.05 },
       { date: "2026-04", nav: 10.15 },
     ],
-    consultUrl: "https://thefynprint.com/assist",
+    consultUrl: "https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment",
   },
   {
     id: "kotak-international-reit",
@@ -300,7 +300,7 @@ export const funds = [
       { date: "2025-06", nav: 10.42 },
       { date: "2026-04", nav: 10.45 },
     ],
-    consultUrl: "https://thefynprint.com/assist",
+    consultUrl: "https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment",
   },
 ]
 
