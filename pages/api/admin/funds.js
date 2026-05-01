@@ -86,12 +86,12 @@ export default async function handler(req, res) {
     }
 
     // Audit log
-    await supabase.from('audit_log').insert({
+    await supabase.from('fund_updates').insert({
       fund_id: data.id,
-      fund_name: data.name,
-      field_changed: 'ALL',
-      old_value: 'NEW FUND',
-      new_value: `Added ${data.name} (${data.slug})`,
+      update_type: 'fund_added',
+      old_value: null,
+      new_value: { name: data.name, slug: data.slug },
+      updated_by: 'admin'
     });
 
     return res.status(201).json({ fund: data });
@@ -130,24 +130,25 @@ export default async function handler(req, res) {
     for (const key in updates) {
       if (JSON.stringify(current[key]) !== JSON.stringify(data[key])) {
         changedFields.push(key);
-        await supabase.from('audit_log').insert({
+        await supabase.from('fund_updates').insert({
           fund_id: id,
-          fund_name: data.name,
-          field_changed: key,
-          old_value: String(current[key]),
-          new_value: String(data[key]),
+          update_type: 'fund_edited',
+          old_value: { [key]: current[key] },
+          new_value: { [key]: data[key] },
+          notes: `Changed ${key}`,
+          updated_by: 'admin'
         });
       }
     }
 
     if (changedFields.length === 0) {
       // Fallback if something was updated but not detected by simple comparison
-      await supabase.from('audit_log').insert({
+      await supabase.from('fund_updates').insert({
         fund_id: id,
-        fund_name: data.name,
-        field_changed: 'Metadata',
-        old_value: 'Multiple fields',
-        new_value: 'Updated',
+        update_type: 'fund_edited',
+        old_value: { info: 'Multiple fields' },
+        new_value: { info: 'Updated' },
+        updated_by: 'admin'
       });
     }
 
@@ -183,12 +184,12 @@ export default async function handler(req, res) {
     );
 
     // Audit log
-    await supabase.from('audit_log').insert({
+    await supabase.from('fund_updates').insert({
       fund_id: id,
-      fund_name: data.name,
-      field_changed: 'NAV',
-      old_value: String(current?.current_nav || '—'),
-      new_value: String(nav),
+      update_type: 'nav_manual',
+      old_value: { nav: current?.current_nav || null },
+      new_value: { nav: parseFloat(nav), date: today },
+      updated_by: 'admin'
     });
 
     return res.status(200).json({ fund: data });

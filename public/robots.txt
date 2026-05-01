@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://gift-city-tracker.vercel.app/sitemap.xml

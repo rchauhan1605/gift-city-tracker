@@ -41,10 +41,10 @@ function CompareRow({ label, val1, val2, highlight }) {
   return (
     <div className="grid grid-cols-3 gap-4 py-4 border-b" style={{ borderColor: '#1E3358' }}>
       <div className="font-medium" style={{ color: '#8A9BBB', fontSize: '15px' }}>{label}</div>
-      <div className={`text-center font-medium ${highlight === 1 ? 'font-semibold' : ''}`} style={{ color: highlight === 1 ? '#4ade80' : '#F0EDE6', fontSize: '16px' }}>
+      <div className={`text-center font-medium ${highlight === 1 ? 'font-semibold' : ''}`} style={{ color: highlight === 1 ? '#C9A84C' : '#F0EDE6', fontSize: '16px' }}>
         {val1}
       </div>
-      <div className={`text-center font-medium ${highlight === 2 ? 'font-semibold' : ''}`} style={{ color: highlight === 2 ? '#4ade80' : '#F0EDE6', fontSize: '16px' }}>
+      <div className={`text-center font-medium ${highlight === 2 ? 'font-semibold' : ''}`} style={{ color: highlight === 2 ? '#C9A84C' : '#F0EDE6', fontSize: '16px' }}>
         {val2}
       </div>
     </div>
@@ -103,7 +103,7 @@ export default function ComparePage({ allFunds: initialFunds }) {
   }, [fund1, fund2])
 
   const title = 'Compare GIFT City Funds — Side by Side | Thefynprint'
-  const description = 'Compare two GIFT City outbound funds side by side. NAV, returns, risk, expense ratio, and chart overlay.'
+  const description = 'Compare two GIFT City outbound funds side by side. Analyze NAV, performance returns, risk levels, and expense ratios with our interactive comparison tool and chart overlay.'
 
   return (
     <>
@@ -181,7 +181,7 @@ export default function ComparePage({ allFunds: initialFunds }) {
                 <CompareRow label="Type" val1={`${fund1.type} · ${fund1.subtype}`} val2={`${fund2.type} · ${fund2.subtype}`} />
                 <CompareRow label="Status" val1={fund1.status.toUpperCase()} val2={fund2.status.toUpperCase()} />
                 <CompareRow
-                  label="Current NAV"
+                  label="Daily NAV"
                   val1={fund1.nav ? `$${fund1.nav.toFixed(2)}` : '—'}
                   val2={fund2.nav ? `$${fund2.nav.toFixed(2)}` : '—'}
                 />
@@ -222,7 +222,7 @@ export default function ComparePage({ allFunds: initialFunds }) {
                       <Tooltip content={<CustomTooltip />} />
                       <Legend wrapperStyle={{ color: '#8A9BBB', fontSize: '14px', paddingTop: '12px' }} />
                       <Line type="monotone" dataKey={fund1.shortName} stroke="#C9A84C" strokeWidth={2.5} dot={false} connectNulls />
-                      <Line type="monotone" dataKey={fund2.shortName} stroke="#4ade80" strokeWidth={2.5} dot={false} connectNulls />
+                      <Line type="monotone" dataKey={fund2.shortName} stroke="#C8D5E8" strokeWidth={2.5} dot={false} connectNulls />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>

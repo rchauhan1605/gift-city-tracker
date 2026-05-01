@@ -122,7 +122,7 @@ export default function Home({ allFunds: initialFunds }) {
 
   // SEO
   const title = 'GIFT City Outbound Fund Tracker 2025 | Live NAV, Returns & Performance | Thefynprint'
-  const description = 'Track all GIFT City outbound funds — live NAV, 1Y returns, AUM, and NFO dates. Compare DSP, PPFAS, Edelweiss, Mirae, Baroda, HDFC, Kotak funds. Free expert consultation.'
+  const description = 'Track all GIFT City outbound funds with live NAV, 1Y returns, and AUM. The definitive tracker for HNI investors to compare DSP, PPFAS, and other IFSCA funds.'
 
   // Schema.org structured data — ItemList + FAQPage
   const schemaItemList = {
@@ -223,7 +223,7 @@ export default function Home({ allFunds: initialFunds }) {
                 { label: 'Active NFOs', value: counts.nfo },
                 { label: 'Min Investment', value: '₹5 Lakh' },
               ].map(s => (
-                <div key={s.label} className="rounded-xl px-5 py-4 border flex-1 min-w-[140px]" style={{ background: '#122040', borderColor: '#1E3358' }}>
+                <div key={s.label} className="rounded-xl px-5 py-4 border flex-1" style={{ background: '#122040', borderColor: '#1E3358' }}>
                   <div className="mb-1" style={{ color: '#8A9BBB', fontSize: '14px' }}>{s.label}</div>
                   <div className="font-semibold" style={{ color: '#C9A84C', fontFamily: 'Cormorant Garamond', fontSize: '28px' }}>{s.value}</div>
                 </div>
@@ -270,7 +270,7 @@ export default function Home({ allFunds: initialFunds }) {
                 </h2>
                 <span className="badge-nfo rounded-full" style={{ fontSize: '13px', padding: '4px 12px' }}>Act before closing date</span>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6" style={{ alignItems: 'stretch' }}>
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6" style={{ alignItems: 'stretch' }}>
                 {nfoFunds.map(fund => <FundCard key={fund.id} fund={fund} />)}
               </div>
             </section>
@@ -293,7 +293,7 @@ export default function Home({ allFunds: initialFunds }) {
                 <p style={{ fontSize: '18px' }}>No funds match your filters. Try adjusting your search.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6" style={{ alignItems: 'stretch' }}>
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6" style={{ alignItems: 'stretch' }}>
                 {filteredFunds
                   .filter(f => filters.status === 'all' ? f.status !== 'nfo' : true)
                   .map(fund => <FundCard key={fund.id} fund={fund} />)}

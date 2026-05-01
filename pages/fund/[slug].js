@@ -190,7 +190,7 @@ export default function FundPage({ fund: initialFund }) {
               {/* NAV box */}
               <div className="rounded-xl p-6 text-right border" style={{ background: '#0B1628', borderColor: '#1E3358', minWidth: '180px' }}>
                 <div className="mb-1" style={{ color: '#8A9BBB', fontSize: '14px' }}>
-                  <Tooltip term="NAV"><span>Current NAV</span></Tooltip>
+                  <Tooltip term="NAV"><span>Daily NAV</span></Tooltip>
                 </div>
                 {fund.status === 'nfo' ? (
                   <div className="font-semibold" style={{ fontFamily: 'Cormorant Garamond', color: '#E4C572', fontSize: '34px' }}>

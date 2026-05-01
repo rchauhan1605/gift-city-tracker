@@ -102,7 +102,7 @@ export default function FundCard({ fund }) {
       <div className="flex items-end justify-between mb-5">
         <div>
           <div className="mb-1" style={{ color: '#8A9BBB', fontSize: '14px' }}>
-            <Tooltip term="NAV"><span>NAV</span></Tooltip>
+            <Tooltip term="NAV"><span>Daily NAV</span></Tooltip>
           </div>
           {fund.status === 'nfo' ? (
             <div className="font-semibold" style={{ color: '#E4C572', fontFamily: 'Cormorant Garamond', fontSize: '28px' }}>

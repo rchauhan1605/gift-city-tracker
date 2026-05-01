@@ -710,7 +710,7 @@ function AuditLogSection() {
               <tr>
                 <th style={S.th}>Date & Time</th>
                 <th style={S.th}>Fund Name</th>
-                <th style={S.th}>Field Changed</th>
+                <th style={S.th}>Update Type</th>
                 <th style={S.th}>Old Value</th>
                 <th style={S.th}>New Value</th>
               </tr>
@@ -725,9 +725,9 @@ function AuditLogSection() {
                   <tr key={log.id}>
                     <td style={S.td}>{new Date(log.created_at).toLocaleString('en-IN')}</td>
                     <td style={S.td}>{log.fund_name}</td>
-                    <td style={S.td}>{log.field_changed}</td>
-                    <td style={{ ...S.td, color: colors.muted }}>{log.old_value || '—'}</td>
-                    <td style={{ ...S.td, color: colors.gold }}>{log.new_value || '—'}</td>
+                    <td style={S.td}>{log.update_type}</td>
+                    <td style={{ ...S.td, color: colors.muted, fontSize: '12px' }}>{log.old_value || '—'}</td>
+                    <td style={{ ...S.td, color: colors.gold, fontSize: '12px' }}>{log.new_value || '—'}</td>
                   </tr>
                 ))
               )}
