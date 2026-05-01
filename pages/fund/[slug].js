@@ -122,7 +122,8 @@ export default function FundPage({ fund: initialFund }) {
                    fund.risk === 'High' ? 'text-orange-400' :
                    fund.risk === 'Moderate-High' ? 'text-yellow-400' :
                    fund.risk === 'Moderate' ? 'text-blue-400' : 'text-green-400'
-  const hasChart = fund.navHistory && fund.navHistory.length > 1
+  const hasChart = fund.navHistory && fund.navHistory.length >= 1
+  const hasFullChart = fund.navHistory && fund.navHistory.length >= 2
 
   const statusLabel = { open: 'Open', nfo: 'NFO Active', closed: 'Closed', upcoming: 'Upcoming' }[fund.status]
   const statusClass = { open: 'badge-open', nfo: 'badge-nfo', closed: 'badge-closed', upcoming: 'badge-upcoming' }[fund.status]
@@ -265,7 +266,7 @@ export default function FundPage({ fund: initialFund }) {
                 { label: 'AUM', value: fund.aum ? `$${fund.aum} Crore` : '—', tooltip: 'AUM' },
                 { label: 'Expense Ratio', value: fund.expenseRatio ? `${fund.expenseRatio}%` : '—', tooltip: 'Expense Ratio' },
                 { label: 'Benchmark', value: fund.benchmark || '—', tooltip: 'Benchmark' },
-                { label: 'Min Investment', value: '₹5,00,000', tooltip: 'Min Investment' },
+                { label: 'Min Investment', value: fund.minInvestment ? `₹${fund.minInvestment.toLocaleString('en-IN')}` : '₹5,00,000', tooltip: 'Min Investment' },
                 { label: 'Currency', value: fund.currency, tooltip: null },
               ].map(row => (
                 <div key={row.label} className="flex justify-between py-3 border-b" style={{ borderColor: '#1E3358' }}>
@@ -278,12 +279,21 @@ export default function FundPage({ fund: initialFund }) {
             </div>
           </div>
 
+          {/* ── Closed Fund Notice ──────────────────────────────────── */}
+          {fund.status === 'closed' && fund.closedReason && (
+            <div className="rounded-xl border px-7 py-5 mb-8" style={{ background: 'rgba(239,68,68,0.06)', borderColor: 'rgba(239,68,68,0.25)' }}>
+              <div className="font-semibold mb-1" style={{ color: '#f87171', fontSize: '15px' }}>⛔ Fund Closed</div>
+              <p style={{ color: '#8A9BBB', fontSize: '15px' }}>{fund.closedReason}</p>
+            </div>
+          )}
+
           {/* ── NAV Chart ──────────────────────────────────────────── */}
           {hasChart && (
             <div className="rounded-xl p-7 border mb-8" style={{ background: '#122040', borderColor: '#1E3358' }}>
               <h2 className="font-semibold mb-6" style={{ fontFamily: 'Cormorant Garamond', color: '#F0EDE6', fontSize: '24px' }}>
                 <Tooltip term="NAV"><span>NAV History</span></Tooltip>
               </h2>
+              {hasFullChart ? (
               <ResponsiveContainer width="100%" height={320}>
                 <AreaChart data={fund.navHistory} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
                   <defs>
@@ -318,6 +328,11 @@ export default function FundPage({ fund: initialFund }) {
                   />
                 </AreaChart>
               </ResponsiveContainer>
+              ) : (
+                <div className="flex items-center justify-center" style={{ height: '120px', color: '#8A9BBB', fontSize: '15px' }}>
+                  📈 Chart available after more NAV data is recorded (need at least 2 data points)
+                </div>
+              )}
             </div>
           )}
 
