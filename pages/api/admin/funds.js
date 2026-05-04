@@ -116,9 +116,25 @@ export default async function handler(req, res) {
     delete updates.id;
     delete updates.created_at;
 
+    // Filter out fields that are NOT in the database schema to prevent errors
+    const validColumns = [
+      'slug', 'name', 'amc', 'isin', 'scheme_code', 'status', 'type', 'currency',
+      'min_investment', 'current_nav', 'nav_date', 'nav_source', 'return_1y', 
+      'return_3y', 'return_since_inception', 'inception_date', 'aum_usd', 
+      'benchmark', 'fund_manager', 'description', 'highlights', 'risk_level', 
+      'nfo_opens', 'nfo_closes', 'is_active'
+    ];
+    
+    const filteredUpdates = {};
+    for (const key of validColumns) {
+      if (key in updates) {
+        filteredUpdates[key] = updates[key];
+      }
+    }
+
     const { data, error } = await supabase
       .from('funds')
-      .update(updates)
+      .update(filteredUpdates)
       .eq('id', id)
       .select()
       .single();

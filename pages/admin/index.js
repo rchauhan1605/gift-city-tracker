@@ -429,19 +429,15 @@ function EditFundForm({ fund, onSaved, onCancel }) {
     name: fund.name || '',
     amc: fund.amc || '',
     type: fund.type || 'equity',
-    subtype: fund.subtype || '',
     status: (fund.status || 'open').toLowerCase(),
     description: fund.description || '',
     highlights: (fund.highlights || []).join(', '),
     risk_level: fund.risk_level || 'Moderate',
-    expense_ratio: fund.expense_ratio || '',
     benchmark: fund.benchmark || '',
     aum_usd: fund.aum_usd || '',
     isin: fund.isin || '',
     nfo_opens: fund.nfo_opens || '',
     nfo_closes: fund.nfo_closes || '',
-    nfo_price: fund.nfo_price || 10,
-    closed_reason: fund.closed_reason || '',
     min_investment: fund.min_investment || 500000,
   });
   const [saving, setSaving] = useState(false);
@@ -504,10 +500,6 @@ function EditFundForm({ fund, onSaved, onCancel }) {
           </select>
         </div>
         <div>
-          <label style={S.label}>Subtype</label>
-          <input style={S.input} value={form.subtype} onChange={e => set('subtype', e.target.value)} />
-        </div>
-        <div>
           <label style={S.label}>Status</label>
           <select style={S.select} value={form.status} onChange={e => set('status', e.target.value)}>
             <option value="open">Open</option>
@@ -525,10 +517,6 @@ function EditFundForm({ fund, onSaved, onCancel }) {
             <option value="High">High</option>
             <option value="Very High">Very High</option>
           </select>
-        </div>
-        <div>
-          <label style={S.label}>Expense Ratio (%)</label>
-          <input style={S.input} type="number" step="0.01" value={form.expense_ratio} onChange={e => set('expense_ratio', e.target.value)} />
         </div>
         <div>
           <label style={S.label}>Benchmark</label>
@@ -549,7 +537,7 @@ function EditFundForm({ fund, onSaved, onCancel }) {
       </div>
 
       {form.status === 'nfo' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0 16px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
           <div>
             <label style={S.label}>NFO Opens</label>
             <input style={S.input} type="date" value={form.nfo_opens} onChange={e => set('nfo_opens', e.target.value)} />
@@ -558,19 +546,9 @@ function EditFundForm({ fund, onSaved, onCancel }) {
             <label style={S.label}>NFO Closes</label>
             <input style={S.input} type="date" value={form.nfo_closes} onChange={e => set('nfo_closes', e.target.value)} />
           </div>
-          <div>
-            <label style={S.label}>NFO Price ($)</label>
-            <input style={S.input} type="number" value={form.nfo_price} onChange={e => set('nfo_price', e.target.value)} />
-          </div>
         </div>
       )}
 
-      {form.status === 'closed' && (
-        <div>
-          <label style={S.label}>Closed Reason</label>
-          <input style={S.input} value={form.closed_reason} onChange={e => set('closed_reason', e.target.value)} />
-        </div>
-      )}
 
       <label style={S.label}>Description</label>
       <textarea style={{ ...S.input, minHeight: '100px' }} value={form.description} onChange={e => set('description', e.target.value)} />
