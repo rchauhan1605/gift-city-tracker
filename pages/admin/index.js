@@ -717,11 +717,120 @@ function AuditLogSection() {
   );
 }
 
+function LeadsSection() {
+  const [leads, setLeads] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  async function fetchLeads() {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/admin/leads');
+      const data = await res.json();
+      setLeads(data.leads || []);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchLeads();
+  }, []);
+
+  function exportCSV() {
+    const verifiedLeads = leads.filter(l => l.verified);
+    if (verifiedLeads.length === 0) {
+      alert('No verified leads to export.');
+      return;
+    }
+
+    const headers = ['Phone', 'Email', 'Name', 'Verified', 'Joined Date', 'Visit Count'];
+    const rows = verifiedLeads.map(l => [
+      l.phone,
+      l.email || '',
+      l.name || '',
+      l.verified ? 'Yes' : 'No',
+      new Date(l.created_at).toLocaleDateString('en-IN'),
+      l.visit_count
+    ]);
+
+    const csvContent = [
+      headers.join(','),
+      ...rows.map(r => r.map(field => `"${field}"`).join(','))
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `leads_export_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  const verifiedCount = leads.filter(l => l.verified).length;
+
+  return (
+    <div style={S.card}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+        <div>
+          <h2 style={{ ...S.h2, marginBottom: '4px' }}>Lead Capture Data</h2>
+          <p style={{ color: colors.muted, fontSize: '14px' }}>
+            Total Leads: {leads.length} | Verified: {verifiedCount}
+          </p>
+        </div>
+        <button onClick={exportCSV} style={S.btnGold}>Export Verified (CSV)</button>
+      </div>
+
+      <div style={{ overflowX: 'auto' }}>
+        <table style={S.table}>
+          <thead>
+            <tr>
+              <th style={S.th}>Phone</th>
+              <th style={S.th}>Verified</th>
+              <th style={S.th}>Email</th>
+              <th style={S.th}>Joined Date</th>
+              <th style={S.th}>Visits</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan="5" style={{ ...S.td, textAlign: 'center' }}>Loading leads...</td></tr>
+            ) : leads.length === 0 ? (
+              <tr><td colSpan="5" style={{ ...S.td, textAlign: 'center' }}>No leads captured yet.</td></tr>
+            ) : (
+              leads.map(lead => (
+                <tr key={lead.id}>
+                  <td style={{ ...S.td, fontWeight: '600' }}>{lead.phone}</td>
+                  <td style={S.td}>
+                    <span style={{
+                      ...S.badge(lead.verified ? 'OPEN' : 'CLOSED'),
+                      backgroundColor: lead.verified ? '#14532D' : '#3B1F1F',
+                      color: lead.verified ? colors.green : colors.red
+                    }}>
+                      {lead.verified ? 'Verified' : 'Pending'}
+                    </span>
+                  </td>
+                  <td style={S.td}>{lead.email || '—'}</td>
+                  <td style={S.td}>{new Date(lead.created_at).toLocaleDateString('en-IN')}</td>
+                  <td style={S.td}>{lead.visit_count}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 // ─── Main dashboard page ───────────────────────────────────────
 
 export default function AdminDashboard({ initialFunds }) {
   const [funds, setFunds] = useState(initialFunds || []);
   const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState('funds'); // 'funds' or 'leads'
   const router = useRouter();
 
   // Inject CRON_SECRET for manual triggers (server only — we handle via API)
@@ -771,10 +880,24 @@ export default function AdminDashboard({ initialFunds }) {
             <div>
               <h1 style={S.h1}>Gift City Tracker</h1>
               <p style={{ color: colors.muted, margin: '4px 0 0', fontSize: '14px' }}>
-                Admin Dashboard — Fund Management
+                Admin Dashboard — {activeTab === 'funds' ? 'Fund Management' : 'Lead Capture'}
               </p>
             </div>
-            <button onClick={handleLogout} style={S.btnOutline}>Log Out</button>
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button 
+                onClick={() => setActiveTab('funds')} 
+                style={activeTab === 'funds' ? S.btnGold : S.btnOutline}
+              >
+                Funds
+              </button>
+              <button 
+                onClick={() => setActiveTab('leads')} 
+                style={activeTab === 'leads' ? S.btnGold : S.btnOutline}
+              >
+                Leads
+              </button>
+              <button onClick={handleLogout} style={{ ...S.btnOutline, marginLeft: '12px' }}>Log Out</button>
+            </div>
           </div>
 
           {/* Stats bar */}
@@ -792,67 +915,73 @@ export default function AdminDashboard({ initialFunds }) {
             ))}
           </div>
 
-          {/* NAV refresh */}
-          <div style={S.card}>
-            <h2 style={S.h2}>NAV Auto-Refresh</h2>
-            <p style={{ color: colors.muted, fontSize: '14px', margin: '0 0 16px' }}>
-              Fetches latest NAVs from AMFI (free, official). Runs automatically at 8 PM IST on weekdays.
-              GIFT City funds not on AMFI will be flagged for manual entry below.
-            </p>
-            <NavRefreshButton onRefreshed={fetchFunds} />
-          </div>
-
-          {/* Add new fund */}
-          <div style={S.card}>
-            <h2 style={S.h2}>Add New Fund</h2>
-            <AddFundForm onAdded={fetchFunds} />
-          </div>
-
-          {/* Funds table */}
-          <div style={S.card}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h2 style={{ ...S.h2, margin: 0 }}>All Funds {loading ? '(loading...)' : `(${funds.length})`}</h2>
-            </div>
-
-            {manualCount > 0 && (
-              <div style={{ backgroundColor: '#3B2A0A', border: '1px solid #78350F', borderRadius: '6px', padding: '12px', marginBottom: '16px', fontSize: '13px', color: colors.amber }}>
-                ⚠ {manualCount} fund{manualCount > 1 ? 's' : ''} need manual NAV entry (not found on AMFI — these are GIFT City-specific ISINs).
-                Click "Enter NAV" on each fund below.
+          {activeTab === 'funds' ? (
+            <>
+              {/* NAV refresh */}
+              <div style={S.card}>
+                <h2 style={S.h2}>NAV Auto-Refresh</h2>
+                <p style={{ color: colors.muted, fontSize: '14px', margin: '0 0 16px' }}>
+                  Fetches latest NAVs from AMFI (free, official). Runs automatically at 8 PM IST on weekdays.
+                  GIFT City funds not on AMFI will be flagged for manual entry below.
+                </p>
+                <NavRefreshButton onRefreshed={fetchFunds} />
               </div>
-            )}
 
-            {/* Table header */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: '2fr 1fr 1fr 1fr 1.5fr',
-              gap: '12px',
-              padding: '8px 0',
-              borderBottom: `1px solid ${colors.border}`,
-              color: colors.muted,
-              fontSize: '11px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-            }}>
-              <div>Fund</div>
-              <div>Status</div>
-              <div>Current NAV</div>
-              <div>Source</div>
-              <div>Actions</div>
-            </div>
-
-            {funds.length === 0 && !loading && (
-              <div style={{ padding: '32px 0', textAlign: 'center', color: colors.muted }}>
-                No funds found. Add your first fund above.
+              {/* Add new fund */}
+              <div style={S.card}>
+                <h2 style={S.h2}>Add New Fund</h2>
+                <AddFundForm onAdded={fetchFunds} />
               </div>
-            )}
 
-            {funds.map(fund => (
-              <FundRow key={fund.id} fund={fund} onUpdate={fetchFunds} />
-            ))}
-          </div>
+              {/* Funds table */}
+              <div style={S.card}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                  <h2 style={{ ...S.h2, margin: 0 }}>All Funds {loading ? '(loading...)' : `(${funds.length})`}</h2>
+                </div>
 
-          {/* Audit Log */}
-          <AuditLogSection />
+                {manualCount > 0 && (
+                  <div style={{ backgroundColor: '#3B2A0A', border: '1px solid #78350F', borderRadius: '6px', padding: '12px', marginBottom: '16px', fontSize: '13px', color: colors.amber }}>
+                    ⚠ {manualCount} fund{manualCount > 1 ? 's' : ''} need manual NAV entry (not found on AMFI — these are GIFT City-specific ISINs).
+                    Click "Enter NAV" on each fund below.
+                  </div>
+                )}
+
+                {/* Table header */}
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: '2fr 1fr 1fr 1fr 1.5fr',
+                  gap: '12px',
+                  padding: '8px 0',
+                  borderBottom: `1px solid ${colors.border}`,
+                  color: colors.muted,
+                  fontSize: '11px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.08em',
+                }}>
+                  <div>Fund</div>
+                  <div>Status</div>
+                  <div>Current NAV</div>
+                  <div>Source</div>
+                  <div>Actions</div>
+                </div>
+
+                {funds.length === 0 && !loading && (
+                  <div style={{ padding: '32px 0', textAlign: 'center', color: colors.muted }}>
+                    No funds found. Add your first fund above.
+                  </div>
+                )}
+
+                {funds.map(fund => (
+                  <FundRow key={fund.id} fund={fund} onUpdate={fetchFunds} />
+                ))}
+              </div>
+
+              {/* Audit Log */}
+              <AuditLogSection />
+            </>
+          ) : (
+            <LeadsSection />
+          )}
 
           <p style={{ color: colors.muted, fontSize: '12px', textAlign: 'center' }}>
             Gift City Tracker Admin — Thefynprint.com
