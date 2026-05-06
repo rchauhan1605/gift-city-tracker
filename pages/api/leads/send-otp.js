@@ -90,15 +90,20 @@ export default async function handler(req, res) {
       console.log(`DEV MODE - OTP for ${phone} is: ${otp}`);
       console.log('-----------------------------------');
     } else {
+      const apiKey = process.env.FAST2SMS_API_KEY;
+      if (!apiKey || apiKey === 'test_key_for_now') {
+        console.error('FAST2SMS_API_KEY is not configured in production environment');
+        return res.status(503).json({ error: 'SMS service not configured. Contact support.' });
+      }
+
       // FUTURE: When budget allows, replace Fast2SMS with
       // WhatsApp Business API via Interakt (₹999/month)
       // or WATI. The phone numbers collected now will be
       // the contact list for that campaign.
-      
       const fast2smsRes = await fetch('https://www.fast2sms.com/dev/bulkV2', {
         method: 'POST',
         headers: {
-          'authorization': process.env.FAST2SMS_API_KEY,
+          'authorization': apiKey,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
@@ -111,7 +116,7 @@ export default async function handler(req, res) {
 
       const fast2smsData = await fast2smsRes.json();
       if (!fast2smsData.return) {
-        console.error('Fast2SMS Error:', fast2smsData);
+        console.error('Fast2SMS Error:', JSON.stringify(fast2smsData));
         return res.status(500).json({ error: 'Failed to send OTP. Please try again later.' });
       }
     }
