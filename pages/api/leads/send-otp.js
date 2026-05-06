@@ -45,7 +45,10 @@ export default async function handler(req, res) {
       }
 
       attempts = lead.otp_attempts || 0;
-      lastAttempt = lead.otp_last_attempt ? new Date(lead.otp_last_attempt) : null;
+      const lastAttemptStr = lead.otp_last_attempt
+        ? (lead.otp_last_attempt.endsWith('Z') ? lead.otp_last_attempt : `${lead.otp_last_attempt}Z`)
+        : null;
+      lastAttempt = lastAttemptStr ? new Date(lastAttemptStr) : null;
 
       // Rate limiting: 3 attempts per 10 minutes
       if (lastAttempt && lastAttempt > tenMinutesAgo) {

@@ -26,8 +26,12 @@ export default async function handler(req, res) {
       return res.status(404).json({ error: 'Phone not found. Please request a new OTP.' });
     }
 
-    // 2. Check Expiry
-    if (new Date(lead.otp_expires_at) < new Date()) {
+    // 2. Check Expiry — Supabase returns timestamps without 'Z', so we append it
+    //    to ensure JavaScript parses as UTC (not local time, which would be wrong)
+    const expiresAtStr = lead.otp_expires_at?.endsWith('Z')
+      ? lead.otp_expires_at
+      : `${lead.otp_expires_at}Z`;
+    if (new Date(expiresAtStr) < new Date()) {
       return res.status(400).json({ error: 'OTP expired. Please request a new one.' });
     }
 
