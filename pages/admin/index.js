@@ -129,12 +129,12 @@ const S = {
     fontWeight: '600',
     backgroundColor:
       status === 'OPEN' ? '#14532D' :
-      status === 'NFO'  ? '#78350F' :
-      '#1E3A5F',
+        status === 'NFO' ? '#78350F' :
+          '#1E3A5F',
     color:
       status === 'OPEN' ? colors.green :
-      status === 'NFO'  ? colors.amber :
-      colors.muted,
+        status === 'NFO' ? colors.amber :
+          colors.muted,
   }),
   sourceBadge: (source) => ({
     display: 'inline-block',
@@ -142,13 +142,13 @@ const S = {
     borderRadius: '4px',
     fontSize: '10px',
     backgroundColor:
-      source === 'amfi'   ? '#14532D' :
-      source === 'mfapi'  ? '#1E3A5F' :
-      '#3B1F1F',
+      source === 'amfi' ? '#14532D' :
+        source === 'mfapi' ? '#1E3A5F' :
+          '#3B1F1F',
     color:
-      source === 'amfi'   ? colors.green :
-      source === 'mfapi'  ? '#60A5FA' :
-      colors.red,
+      source === 'amfi' ? colors.green :
+        source === 'mfapi' ? '#60A5FA' :
+          colors.red,
   }),
   table: {
     width: '100%',
@@ -480,7 +480,7 @@ function EditFundForm({ fund, onSaved, onCancel }) {
       <h2 style={S.h2}>Edit Fund: {fund.name}</h2>
       {success && <p style={{ color: colors.green, marginBottom: '16px', fontWeight: 'bold' }}>✓ Changes saved successfully!</p>}
       {error && <p style={{ color: colors.red, marginBottom: '16px' }}>{error}</p>}
-      
+
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
         <div>
           <label style={S.label}>Fund Name</label>
@@ -568,10 +568,10 @@ function FundRow({ fund, onUpdate }) {
   const [showManualNav, setShowManualNav] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
 
-  const navColor = fund.nav_source === 'amfi'   ? colors.green
-                 : fund.nav_source === 'mfapi'  ? '#60A5FA'
-                 : fund.nav_source === 'manual' ? colors.amber
-                 : colors.red;
+  const navColor = fund.nav_source === 'amfi' ? colors.green
+    : fund.nav_source === 'mfapi' ? '#60A5FA'
+      : fund.nav_source === 'manual' ? colors.amber
+        : colors.red;
 
   return (
     <div style={{
@@ -884,14 +884,14 @@ export default function AdminDashboard({ initialFunds }) {
               </p>
             </div>
             <div style={{ display: 'flex', gap: '12px' }}>
-              <button 
-                onClick={() => setActiveTab('funds')} 
+              <button
+                onClick={() => setActiveTab('funds')}
                 style={activeTab === 'funds' ? S.btnGold : S.btnOutline}
               >
                 Funds
               </button>
-              <button 
-                onClick={() => setActiveTab('leads')} 
+              <button
+                onClick={() => setActiveTab('leads')}
                 style={activeTab === 'leads' ? S.btnGold : S.btnOutline}
               >
                 Leads
