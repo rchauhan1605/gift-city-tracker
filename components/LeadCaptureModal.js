@@ -1,199 +1,180 @@
 // components/LeadCaptureModal.js
+// NOTE: This file must ONLY be loaded client-side (dynamic import with ssr:false in _app.js).
+// It touches localStorage and window which do not exist on the server.
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { getStoredUser, storeUser, needsReVerification } from '../lib/userIdentity';
 
-// ── Design tokens (match site palette) ───────────────────────────────────────
+// ── Design tokens ─────────────────────────────────────────────────────────────
 const C = {
-  bg:     '#060E1F',
-  card:   '#0F1E35',
-  border: '#1A2D4A',
-  text:   '#F0EDE6',
-  muted:  '#8A9BBB',
-  dim:    '#52617A',
-  gold:   '#C5A059',
-  red:    '#EF4444',
-  green:  '#22C55E',
+  bg:    '#060E1F',
+  card:  '#0F1E35',
+  brd:   '#1A2D4A',
+  text:  '#F0EDE6',
+  muted: '#8A9BBB',
+  dim:   '#52617A',
+  gold:  '#C5A059',
+  red:   '#EF4444',
+  green: '#22C55E',
 };
 
-// ── Static style objects ──────────────────────────────────────────────────────
-const overlay = {
-  position:        'fixed',
-  inset:           0,
-  backgroundColor: 'rgba(0,0,0,0.60)',
-  backdropFilter:  'blur(6px)',
-  display:         'flex',
-  alignItems:      'flex-end', 
-  justifyContent:  'flex-end', 
-  zIndex:          9999,
-  padding:         '24px',
-};
-
-const modalContainer = {
-  backgroundColor: C.card,
-  border:          `1px solid ${C.border}`,
-  borderRadius:    '18px',
-  width:           '100%',
-  maxWidth:        '420px',
-  padding:         '32px 28px',
-  position:        'relative',
-  boxShadow:       '0 25px 50px -12px rgba(0,0,0,0.5)',
-  animation:       'gcfSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both',
-};
-
-const closeBtn = {
-  position:   'absolute',
-  top:        '16px',
-  right:      '16px',
-  background: 'none',
-  border:     'none',
-  color:      C.muted,
-  fontSize:   '24px',
-  lineHeight: 1,
-  cursor:     'pointer',
-  padding:    '4px',
-  zIndex:     10,
-};
-
-const title = {
-  fontFamily:   'DM Sans, system-ui, sans-serif',
-  fontSize:     '22px',
-  fontWeight:   700,
-  color:        C.text,
-  margin:       '0 0 8px',
-};
-
-const subtitle = {
-  fontSize:     '15px',
-  color:        C.muted,
-  margin:       '0 0 24px',
-  lineHeight:   1.6,
-};
-
-const inputBase = {
-  width:           '100%',
-  padding:         '14px 16px',
-  backgroundColor: C.bg,
-  border:          `1px solid ${C.border}`,
-  borderRadius:    '10px',
-  color:           C.text,
-  fontSize:        '15px',
-  outline:         'none',
-  boxSizing:       'border-box',
-  transition:      'border-color 0.2s',
-};
-
-const primaryBtn = {
-  width:           '100%',
-  height:          '54px',
-  backgroundColor: C.gold,
-  color:           C.bg,
-  border:          'none',
-  borderRadius:    '10px',
-  fontSize:        '16px',
-  fontWeight:      700,
-  cursor:          'pointer',
-  marginTop:       '12px',
-  display:         'flex',
-  alignItems:      'center',
-  justifyContent:  'center',
-  transition:      'all 0.2s',
-};
-
-const otpGrid = {
-  display:             'grid',
-  gridTemplateColumns: 'repeat(6,1fr)',
-  gap:                 '10px',
-  marginBottom:        '20px',
-};
-
-const otpBox = {
-  width:           '100%',
-  height:          '54px',
-  backgroundColor: C.bg,
-  border:          `1px solid ${C.border}`,
-  borderRadius:    '10px',
-  color:           C.gold,
-  fontSize:        '24px',
-  fontWeight:      700,
-  textAlign:       'center',
-  outline:         'none',
+// ── Styles ────────────────────────────────────────────────────────────────────
+const S = {
+  overlay: {
+    position: 'fixed', inset: 0,
+    backgroundColor: 'rgba(0,0,0,0.60)',
+    backdropFilter: 'blur(6px)',
+    display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end',
+    zIndex: 9999, padding: '24px',
+  },
+  modal: {
+    backgroundColor: C.card,
+    border: `1px solid ${C.brd}`,
+    borderRadius: '18px',
+    width: '100%', maxWidth: '420px',
+    padding: '32px 28px',
+    position: 'relative',
+    boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)',
+    animation: 'gcfSlideUp 0.45s cubic-bezier(0.16,1,0.3,1) both',
+  },
+  closeBtn: {
+    position: 'absolute', top: '14px', right: '14px',
+    background: 'none', border: 'none',
+    color: C.muted, fontSize: '24px', lineHeight: 1,
+    cursor: 'pointer', padding: '4px 8px', zIndex: 10,
+  },
+  title: {
+    fontFamily: 'DM Sans, system-ui, sans-serif',
+    fontSize: '22px', fontWeight: 700,
+    color: C.text, margin: '0 0 8px',
+  },
+  sub: {
+    fontSize: '15px', color: C.muted,
+    margin: '0 0 24px', lineHeight: 1.6,
+  },
+  input: {
+    width: '100%', padding: '13px 16px',
+    backgroundColor: C.bg, border: `1px solid ${C.brd}`,
+    borderRadius: '10px', color: C.text,
+    fontSize: '15px', outline: 'none',
+    boxSizing: 'border-box', transition: 'border-color 0.2s',
+  },
+  btn: {
+    width: '100%', height: '52px',
+    backgroundColor: C.gold, color: C.bg,
+    border: 'none', borderRadius: '10px',
+    fontSize: '16px', fontWeight: 700,
+    cursor: 'pointer', marginTop: '12px',
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+    transition: 'opacity 0.2s',
+  },
+  otpGrid: {
+    display: 'grid', gridTemplateColumns: 'repeat(6,1fr)',
+    gap: '8px', marginBottom: '20px',
+  },
+  otpBox: {
+    width: '100%', height: '54px',
+    backgroundColor: C.bg, border: `1px solid ${C.brd}`,
+    borderRadius: '10px', color: C.gold,
+    fontSize: '24px', fontWeight: 700,
+    textAlign: 'center', outline: 'none',
+  },
+  pill: {
+    display: 'flex', gap: '8px',
+    margin: '14px 0 20px',
+    flexWrap: 'wrap',
+  },
+  pillItem: {
+    fontSize: '11px', fontWeight: 600,
+    color: C.muted, border: `1px solid ${C.brd}`,
+    backgroundColor: 'rgba(26,45,74,0.5)',
+    padding: '4px 10px', borderRadius: '20px',
+  },
 };
 
 export default function LeadCaptureModal() {
   const router = useRouter();
-  const [show, setShow] = useState(false);
-  const [mode, setMode] = useState('new'); // new | re-verify | welcome
-  const [step, setStep] = useState('details'); // details | otp | onboarding
-  const [user, setUser] = useState(null);
 
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [otp, setOtp] = useState(['', '', '', '', '', '']);
-  const otpRefs = useRef([]);
+  const [show,    setShow]    = useState(false);
+  const [mode,    setMode]    = useState('new');      // new | re-verify | welcome
+  const [step,    setStep]    = useState('details');  // details | otp | onboarding
+  const [user,    setUser]    = useState(null);
 
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [timer, setTimer] = useState(30);
-  const [resendDisabled, setResendDisabled] = useState(true);
+  const [name,    setName]    = useState('');
+  const [email,   setEmail]   = useState('');
+  const [otp,     setOtp]     = useState(['','','','','','']);
+  const otpRefs               = useRef([]);
+
+  const [loading,  setLoading]  = useState(false);
+  const [error,    setError]    = useState('');
+  const [timer,    setTimer]    = useState(30);
   const [attempts, setAttempts] = useState(0);
 
-  // ── Initialization ─────────────────────────────────────────────────────────
+  // ── Main initialisation — runs only client-side ───────────────────────────
   useEffect(() => {
+    // Guard 1: never show on admin pages
     if (router.pathname.startsWith('/admin')) return;
 
+    // Guard 2: check existing user in localStorage
     const storedUser = getStoredUser();
+
     if (storedUser) {
       setUser(storedUser);
+
       if (needsReVerification(storedUser)) {
+        // Re-verify after 30 days — show modal after 25 s
         setMode('re-verify');
         setEmail(storedUser.email);
-        setName(storedUser.name);
+        setName(storedUser.name || '');
         const t = setTimeout(() => setShow(true), 25000);
         return () => clearTimeout(t);
       } else {
+        // Fully verified returning user — show welcome pill only
         setMode('welcome');
         setShow(true);
         const t = setTimeout(() => setShow(false), 3000);
         return () => clearTimeout(t);
       }
-    } else {
-      const dismissed = localStorage.getItem('gcf_lead_dismissed');
-      const threeDays = 3 * 24 * 60 * 60 * 1000;
-      if (dismissed && Date.now() - parseInt(dismissed, 10) < threeDays) return;
-
-      const t = setTimeout(() => setShow(true), 25000);
-      return () => clearTimeout(t);
     }
-  }, [router.pathname]);
 
-  // Global triggers
+    // Guard 3: check if user dismissed within last 3 days
+    const dismissed = localStorage.getItem('gcf_lead_dismissed');
+    if (dismissed) {
+      const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
+      if (Date.now() - parseInt(dismissed, 10) < THREE_DAYS) return;
+    }
+
+    // New visitor — show modal after 25 seconds
+    const t = setTimeout(() => setShow(true), 25000);
+    return () => clearTimeout(t);
+
+  }, [router.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Listen for imperative trigger from Header "Sign In" ───────────────────
   useEffect(() => {
-    const handleTrigger = () => {
-      setStep('details');
-      setMode('new');
-      setShow(true);
-    };
-    window.addEventListener('gcf-show-modal', handleTrigger);
-    return () => window.removeEventListener('gcf-show-modal', handleTrigger);
+    const open = () => { setStep('details'); setMode('new'); setShow(true); };
+    window.addEventListener('gcf-show-modal', open);
+    return () => window.removeEventListener('gcf-show-modal', open);
   }, []);
 
-  // OTP Timer logic
+  // ── OTP resend countdown ──────────────────────────────────────────────────
   useEffect(() => {
-    if (step !== 'otp' || timer <= 0) {
-      if (timer === 0) setResendDisabled(false);
-      return;
-    }
+    if (step !== 'otp' || timer <= 0) return;
     const iv = setInterval(() => setTimer(t => t - 1), 1000);
     return () => clearInterval(iv);
   }, [step, timer]);
+
+  // ── Handlers ──────────────────────────────────────────────────────────────
+  const dismiss = () => {
+    localStorage.setItem('gcf_lead_dismissed', String(Date.now()));
+    setShow(false);
+  };
 
   const handleSendOTP = async (e) => {
     if (e) e.preventDefault();
     if (loading) return;
     setError('');
     setLoading(true);
-
     try {
       const res = await fetch('/api/leads/send-otp', {
         method: 'POST',
@@ -203,14 +184,13 @@ export default function LeadCaptureModal() {
       if (res.ok) {
         setStep('otp');
         setTimer(30);
-        setResendDisabled(true);
         setTimeout(() => otpRefs.current[0]?.focus(), 100);
       } else {
-        const data = await res.json();
-        setError(data.error || 'Failed to send code');
+        const d = await res.json();
+        setError(d.error || 'Failed to send code. Try again.');
       }
-    } catch (err) {
-      setError('Network error. Try again.');
+    } catch {
+      setError('Network error. Check your connection.');
     } finally {
       setLoading(false);
     }
@@ -226,10 +206,12 @@ export default function LeadCaptureModal() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, otp: otp.join('') }),
       });
-      const data = await res.json();
+      const d = await res.json();
       if (res.ok) {
-        const updatedUser = storeUser(data.user || { email, name });
-        setUser(updatedUser);
+        const saved = storeUser(d.user || { email, name });
+        setUser(saved);
+        // dispatch so Header re-reads localStorage and shows avatar
+        window.dispatchEvent(new CustomEvent('gcf-user-updated'));
         if (mode === 'new') {
           setStep('onboarding');
           setTimeout(() => setShow(false), 5000);
@@ -237,206 +219,256 @@ export default function LeadCaptureModal() {
           setShow(false);
         }
       } else {
-        const newAttempts = attempts + 1;
-        setAttempts(newAttempts);
-        if (newAttempts >= 3) {
-          setError('Too many attempts');
-        } else {
-          setError('Wrong OTP. Try again.');
-        }
-        setOtp(['', '', '', '', '', '']);
+        const n = attempts + 1;
+        setAttempts(n);
+        setError(n >= 3 ? 'Too many attempts. Request a new code.' : 'Wrong code. Try again.');
+        setOtp(['','','','','','']);
         otpRefs.current[0]?.focus();
       }
-    } catch (err) {
-      setError('Verification failed');
+    } catch {
+      setError('Verification failed. Try again.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const onOtpKey = (idx, e) => {
+    if (e.key === 'Backspace' && !otp[idx] && idx > 0) {
+      otpRefs.current[idx - 1]?.focus();
     }
   };
 
   const onOtpChange = (idx, val) => {
     if (attempts >= 3) return;
     const next = [...otp];
-    next[idx] = val.slice(-1);
+    next[idx] = val.slice(-1);           // keep only last typed digit
     setOtp(next);
     if (val && idx < 5) otpRefs.current[idx + 1]?.focus();
   };
 
+  // ── Nothing to render ─────────────────────────────────────────────────────
   if (!show && step !== 'onboarding') return null;
 
-  // ── Welcome Back Pill ──────────────────────────────────────────────────────
+  // ── Welcome Back Pill (returning verified users) ──────────────────────────
   if (mode === 'welcome' && show) {
     return (
-      <div 
+      <div
         style={{
-          position: 'fixed', top: '24px', right: '24px', backgroundColor: C.gold, color: C.bg,
-          padding: '12px 24px', borderRadius: '40px', fontWeight: 700, fontSize: '15px',
-          boxShadow: '0 10px 30px rgba(0,0,0,0.3)', zIndex: 10000, cursor: 'pointer',
-          animation: 'gcfFadeInOut 3s forwards', display: 'flex', alignItems: 'center', gap: '8px'
+          position: 'fixed', top: '76px', right: '20px',
+          backgroundColor: C.gold, color: C.bg,
+          padding: '10px 22px', borderRadius: '40px',
+          fontWeight: 700, fontSize: '14px',
+          boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
+          zIndex: 10000, cursor: 'pointer',
+          animation: 'gcfPillFade 3s ease forwards',
+          display: 'flex', alignItems: 'center', gap: '6px',
         }}
         onClick={() => window.dispatchEvent(new CustomEvent('open-sidebar'))}
       >
         Welcome back, {user?.name?.split(' ')[0]} 👋
         <style>{`
-          @keyframes gcfFadeInOut {
-            0% { opacity: 0; transform: translateY(-20px); }
-            10% { opacity: 1; transform: translateY(0); }
-            90% { opacity: 1; transform: translateY(0); }
-            100% { opacity: 0; transform: translateY(-20px); }
+          @keyframes gcfPillFade {
+            0%   { opacity: 0; transform: translateY(-12px); }
+            12%  { opacity: 1; transform: translateY(0); }
+            85%  { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-12px); }
           }
         `}</style>
       </div>
     );
   }
 
+  // ── Main modal ────────────────────────────────────────────────────────────
   return (
-    <div style={overlay}>
+    <div style={S.overlay}>
       <style>{`
         @keyframes gcfSlideUp {
-          from { opacity: 0; transform: translateY(60px); }
-          to { opacity: 1; transform: translateY(0); }
+          from { opacity: 0; transform: translateY(50px) scale(0.97); }
+          to   { opacity: 1; transform: translateY(0)    scale(1); }
         }
-        .gcf-input:focus { border-color: ${C.gold} !important; }
-        @media (max-width: 640px) {
-          #gcf-modal { max-width: 100% !important; border-radius: 24px 24px 0 0 !important; }
+        .gcf-inp:focus { border-color: ${C.gold} !important; box-shadow: 0 0 0 2px rgba(197,160,89,0.15); }
+        @media (max-width: 480px) {
+          #gcf-modal-box {
+            max-width: 100% !important;
+            border-radius: 20px 20px 0 0 !important;
+            padding: 28px 20px !important;
+          }
         }
       `}</style>
 
-      <div id="gcf-modal" style={modalContainer}>
-        <button style={closeBtn} onClick={() => setShow(false)}>×</button>
+      <div id="gcf-modal-box" style={S.modal}>
+        {/* ✕ close */}
+        <button style={S.closeBtn} onClick={dismiss} aria-label="Close">×</button>
 
-        {/* DETAILS STEP */}
+        {/* ── DETAILS STEP ── */}
         {step === 'details' && (
           <div>
-            <h2 style={title}>{mode === 're-verify' ? `Welcome back, ${name.split(' ')[0]}` : 'Track GIFT City Funds'}</h2>
-            <p style={subtitle}>
-              {mode === 're-verify' 
-                ? 'Quick verify to access your watchlist.' 
+            <h2 style={S.title}>
+              {mode === 're-verify'
+                ? `Welcome back, ${name.split(' ')[0] || 'there'}`
+                : 'Track GIFT City Funds'}
+            </h2>
+            <p style={S.sub}>
+              {mode === 're-verify'
+                ? 'Quick verify to access your watchlist.'
                 : 'Save funds, get NAV alerts, and stay ahead of the market.'}
             </p>
 
-            {error && <div style={{ color: C.red, fontSize: '14px', marginBottom: '16px', fontWeight: 500 }}>{error}</div>}
+            {error && (
+              <div style={{ color: C.red, fontSize: '13px', marginBottom: '14px', fontWeight: 500 }}>
+                {error}
+              </div>
+            )}
 
             <form onSubmit={handleSendOTP}>
               {mode === 'new' && (
-                <div style={{ marginBottom: '12px' }}>
-                  <input 
-                    style={inputBase} className="gcf-input"
-                    placeholder="Your Name" 
-                    value={name} onChange={e => setName(e.target.value)} required
+                <div style={{ marginBottom: '10px' }}>
+                  <input
+                    className="gcf-inp" style={S.input}
+                    placeholder="Your name (optional)"
+                    value={name} onChange={e => setName(e.target.value)}
+                    autoComplete="name"
                   />
                 </div>
               )}
-              <div style={{ marginBottom: '20px' }}>
-                <input 
-                  style={mode === 're-verify' ? { ...inputBase, opacity: 0.7 } : inputBase} 
-                  className="gcf-input"
-                  placeholder="Email Address" 
-                  type="email" value={email} onChange={e => setEmail(e.target.value)} 
-                  required disabled={mode === 're-verify'}
+
+              <div style={{ marginBottom: '6px' }}>
+                <input
+                  className="gcf-inp"
+                  style={mode === 're-verify' ? { ...S.input, opacity: 0.65 } : S.input}
+                  placeholder="Email address"
+                  type="email" required
+                  value={email} onChange={e => setEmail(e.target.value)}
+                  disabled={mode === 're-verify'}
+                  autoComplete="email"
                 />
               </div>
 
-              <button type="submit" style={primaryBtn} disabled={loading}>
-                {loading ? 'Sending Code...' : 'Get OTP →'}
+              {/* benefit pills — new users only */}
+              {mode === 'new' && (
+                <div style={S.pill}>
+                  <span style={S.pillItem}>📊 NAV Alerts</span>
+                  <span style={S.pillItem}>🆕 New Fund Alerts</span>
+                  <span style={S.pillItem}>💡 Expert Tips</span>
+                </div>
+              )}
+
+              <button type="submit" style={S.btn} disabled={loading}>
+                {loading ? 'Sending code…' : 'Get Started →'}
               </button>
             </form>
+
+            <p style={{ fontSize: '11px', color: C.dim, textAlign: 'center', marginTop: '14px' }}>
+              Free. No spam. Unsubscribe anytime.
+            </p>
           </div>
         )}
 
-        {/* OTP STEP */}
+        {/* ── OTP STEP ── */}
         {step === 'otp' && (
           <div>
-            <h2 style={title}>Verify Email</h2>
-            <p style={subtitle}>We sent a 6-digit code to <span style={{ color: C.text }}>{email}</span></p>
+            <h2 style={S.title}>Check your inbox</h2>
+            <p style={S.sub}>
+              We sent a 6-digit code to{' '}
+              <span style={{ color: C.text, fontWeight: 600 }}>{email}</span>
+            </p>
 
-            {error && <div style={{ color: C.red, fontSize: '14px', marginBottom: '16px', fontWeight: 500 }}>{error}</div>}
+            {error && (
+              <div style={{ color: C.red, fontSize: '13px', marginBottom: '14px', fontWeight: 500 }}>
+                {error}
+              </div>
+            )}
 
-            <div style={otpGrid}>
+            <div style={S.otpGrid}>
               {otp.map((d, idx) => (
                 <input
                   key={idx}
-                  ref={el => otpRefs.current[idx] = el}
-                  style={otpBox}
+                  ref={el => (otpRefs.current[idx] = el)}
+                  style={S.otpBox}
                   value={d}
-                  onChange={e => onOtpChange(idx, e.target.value)}
-                  onKeyDown={e => {
-                    if (e.key === 'Backspace' && !otp[idx] && idx > 0) otpRefs.current[idx-1].focus();
-                  }}
+                  inputMode="numeric"
                   maxLength={1}
                   disabled={attempts >= 3}
+                  onChange={e => onOtpChange(idx, e.target.value)}
+                  onKeyDown={e => onOtpKey(idx, e)}
                 />
               ))}
             </div>
 
-            <button 
-              onClick={handleVerifyOTP} 
-              style={primaryBtn} 
+            <button
+              onClick={handleVerifyOTP}
+              style={{ ...S.btn, opacity: (loading || otp.some(d => !d) || attempts >= 3) ? 0.6 : 1 }}
               disabled={loading || otp.some(d => !d) || attempts >= 3}
             >
-              {loading ? 'Verifying...' : 'Verify & Continue'}
+              {loading ? 'Verifying…' : 'Verify & Continue →'}
             </button>
 
-            <div style={{ marginTop: '20px', textAlign: 'center', fontSize: '14px' }}>
-              {timer > 0 ? (
-                <span style={{ color: C.dim }}>Resend code in {timer}s</span>
-              ) : (
-                <button 
-                  onClick={handleSendOTP} 
-                  style={{ background: 'none', border: 'none', color: C.gold, fontWeight: 600, cursor: 'pointer' }}
-                >
-                  Resend OTP
-                </button>
-              )}
-              <div style={{ marginTop: '12px' }}>
-                <button 
-                  onClick={() => setStep('details')}
+            <div style={{ marginTop: '18px', textAlign: 'center', fontSize: '14px' }}>
+              {timer > 0
+                ? <span style={{ color: C.dim }}>Resend code in {timer}s</span>
+                : (
+                  <button
+                    onClick={handleSendOTP}
+                    style={{ background: 'none', border: 'none', color: C.gold, fontWeight: 600, cursor: 'pointer', fontSize: '14px' }}
+                  >
+                    Resend OTP
+                  </button>
+                )
+              }
+              <div style={{ marginTop: '10px' }}>
+                <button
+                  onClick={() => { setStep('details'); setOtp(['','','','','','']); setError(''); }}
                   style={{ background: 'none', border: 'none', color: C.muted, fontSize: '13px', cursor: 'pointer' }}
                 >
-                  ← Use different email
+                  ← Use a different email
                 </button>
               </div>
             </div>
           </div>
         )}
 
-        {/* ONBOARDING STEP */}
+        {/* ── ONBOARDING STEP (new users only, auto-closes after 5 s) ── */}
         {step === 'onboarding' && (
-          <div style={{ textAlign: 'center', padding: '10px 0' }}>
-            <div style={{ 
-              width: '64px', height: '64px', borderRadius: '50%', backgroundColor: 'rgba(34, 197, 94, 0.1)',
-              display: 'flex', alignItems: 'center', justifyCenter: 'center', margin: '0 auto 24px',
-              border: `2px solid ${C.green}`
+          <div style={{ textAlign: 'center', padding: '8px 0' }}>
+            {/* green checkmark circle */}
+            <div style={{
+              width: '64px', height: '64px', borderRadius: '50%',
+              backgroundColor: 'rgba(34,197,94,0.12)',
+              border: `2px solid ${C.green}`,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              margin: '0 auto 20px',
             }}>
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke={C.green} strokeWidth="3" style={{ margin: 'auto' }}>
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke={C.green} strokeWidth="2.5">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
             </div>
-            <h2 style={title}>You're all set, {user?.name?.split(' ')[0]}!</h2>
-            <p style={subtitle}>Tap ♡ on any fund to track it in your watchlist.</p>
-            
-            <div style={{ 
-              position: 'relative', height: '60px', margin: '20px 0',
-              animation: 'gcfBounce 2s infinite'
-            }}>
-              <p style={{ color: C.gold, fontWeight: 600, fontSize: '14px' }}>Watchlist cards are here</p>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="2" style={{ transform: 'rotate(90deg)', marginTop: '8px' }}>
-                <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
-              </svg>
+
+            <h2 style={S.title}>You're all set, {user?.name?.split(' ')[0] || 'there'}!</h2>
+            <p style={S.sub}>Tap ♡ on any fund card to save it to your watchlist.</p>
+
+            {/* bouncing arrow hint */}
+            <div style={{ marginBottom: '24px', animation: 'gcfBounce 1.8s ease-in-out infinite' }}>
+              <p style={{ color: C.gold, fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
+                Fund cards are just below ↓
+              </p>
             </div>
 
-            <a 
+            <a
               href="https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment"
               target="_blank" rel="noopener noreferrer"
-              style={{ ...primaryBtn, textDecoration: 'none', marginTop: '24px' }}
+              style={{ ...S.btn, textDecoration: 'none', display: 'flex' }}
             >
-              Book Free Consultation
+              📞 Book Free Consultation
             </a>
+
+            <p style={{ fontSize: '11px', color: C.dim, marginTop: '16px' }}>
+              This window closes automatically in a few seconds.
+            </p>
 
             <style>{`
               @keyframes gcfBounce {
                 0%, 100% { transform: translateY(0); }
-                50% { transform: translateY(10px); }
+                50%       { transform: translateY(6px); }
               }
             `}</style>
           </div>
