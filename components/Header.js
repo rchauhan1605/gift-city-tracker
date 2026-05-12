@@ -1,97 +1,116 @@
-import Link from 'next/link'
-import { useState } from 'react'
+// components/Header.js
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { getStoredUser } from '../lib/userIdentity';
 
 export default function Header() {
-  const [mobileOpen, setMobileOpen] = useState(false)
+  const router = useRouter();
+  const [user, setUser] = useState(null);
+  const [unreadCount, setUnreadCount] = useState(0);
 
-  const navLinks = [
-    { href: '/', label: 'All Funds' },
-    { href: '/?status=open', label: 'Open Funds' },
-    { href: '/?status=nfo', label: 'New NFOs 🔥' },
-    { href: '/compare', label: 'Compare' },
-    { href: '/glossary', label: 'Glossary' },
-  ]
+  useEffect(() => {
+    const checkUser = async () => {
+      const storedUser = getStoredUser();
+      setUser(storedUser);
+      
+      if (storedUser) {
+        try {
+          const res = await fetch(`/api/notifications/get?email=${storedUser.email}`);
+          const data = await res.json();
+          if (res.ok) setUnreadCount(data.unread || 0);
+        } catch (err) {
+          console.error('Failed to fetch unread count:', err);
+        }
+      }
+    };
+    checkUser();
+    
+    // Listen for storage changes or custom login events if any
+    window.addEventListener('storage', checkUser);
+    window.addEventListener('gcf-user-updated', checkUser);
+    return () => {
+      window.removeEventListener('storage', checkUser);
+      window.removeEventListener('gcf-user-updated', checkUser);
+    };
+  }, []);
+
+  const openSidebar = () => {
+    window.dispatchEvent(new CustomEvent('open-sidebar'));
+  };
+
+  const showLogin = () => {
+    window.dispatchEvent(new CustomEvent('gcf-show-modal'));
+  };
 
   return (
-    <header className="border-b" style={{ background: '#0B1628', borderColor: '#1E3358' }}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
-        {/* Logo */}
-        <Link href="https://thefynprint.com" className="flex items-center gap-3">
-          <div className="font-serif font-semibold tracking-wide" style={{ color: '#C9A84C', fontSize: '24px' }}>
-            thefynprint
+    <header className="fixed top-0 left-0 right-0 z-[100] border-b" style={{ background: '#060E1F', borderColor: '#1A2D4A' }}>
+      <div className="max-w-7xl mx-auto px-4 h-20 flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-2 group">
+          <div className="w-10 h-10 rounded-lg flex items-center justify-center font-bold text-xl transition-transform group-hover:scale-105" style={{ background: 'linear-gradient(135deg, #C5A059 0%, #9A7B3E 100%)', color: '#060E1F' }}>
+            G
           </div>
-          <span className="border-l pl-3 hidden sm:block" style={{ color: '#8A9BBB', borderColor: '#1E3358', fontSize: '15px' }}>
-            GIFT City Fund Tracker
+          <span className="font-bold text-xl tracking-tight hidden sm:block" style={{ color: '#F0EDE6' }}>
+            GIFT City Tracker
           </span>
         </Link>
 
-        {/* Desktop CTA */}
-        <a
-          href="https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hidden sm:inline-flex items-center gap-2 rounded-lg font-semibold transition-colors hover:opacity-90"
-          style={{ background: '#C9A84C', color: '#060E1F', padding: '12px 24px', fontSize: '15px', minHeight: '48px' }}
-        >
-          Get Free Consultation
-        </a>
-
-        {/* Mobile hamburger */}
-        <button
-          className="sm:hidden flex items-center justify-center"
-          style={{ width: '48px', height: '48px', color: '#F0EDE6' }}
-          onClick={() => setMobileOpen(!mobileOpen)}
-          aria-label="Toggle menu"
-        >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            {mobileOpen ? (
-              <path d="M6 6l12 12M6 18L18 6" />
-            ) : (
-              <path d="M3 6h18M3 12h18M3 18h18" />
-            )}
-          </svg>
-        </button>
-      </div>
-
-      {/* Sub nav — desktop */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-3 hidden sm:flex gap-6 overflow-x-auto" style={{ color: '#8A9BBB' }}>
-        {navLinks.map(link => (
-          <Link
-            key={link.href}
-            href={link.href}
-            className="hover:text-white whitespace-nowrap transition-colors"
-            style={{ fontSize: '15px', minHeight: '40px', display: 'inline-flex', alignItems: 'center' }}
-          >
-            {link.label}
+        <nav className="hidden md:flex items-center gap-8">
+          <Link href="/" className={`text-sm font-medium transition-colors ${router.pathname === '/' ? 'text-gold' : 'text-muted hover:text-white'}`}>
+            Explore Funds
           </Link>
-        ))}
-      </div>
+          <Link href="/compare" className={`text-sm font-medium transition-colors ${router.pathname === '/compare' ? 'text-gold' : 'text-muted hover:text-white'}`}>
+            Compare
+          </Link>
+        </nav>
 
-      {/* Mobile menu */}
-      {mobileOpen && (
-        <div className="sm:hidden border-t px-4 py-4 space-y-1" style={{ borderColor: '#1E3358', background: '#0B1628' }}>
-          {navLinks.map(link => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="block rounded-lg transition-colors"
-              style={{ color: '#F0EDE6', fontSize: '16px', padding: '14px 16px', minHeight: '48px' }}
-              onClick={() => setMobileOpen(false)}
+        <div className="flex items-center gap-6">
+          {user ? (
+            <button 
+              onClick={openSidebar}
+              className="relative p-0.5 rounded-full border-2 transition-all hover:scale-105"
+              style={{ borderColor: '#1A2D4A' }}
             >
-              {link.label}
-            </Link>
-          ))}
+              <div 
+                className="w-9 h-9 rounded-full flex items-center justify-center font-bold"
+                style={{ backgroundColor: '#C5A059', color: '#060E1F', fontSize: '14px' }}
+              >
+                {user.name?.charAt(0).toUpperCase()}
+              </div>
+              {unreadCount > 0 && (
+                <div 
+                  className="absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-navy"
+                  style={{ backgroundColor: '#EF4444' }}
+                ></div>
+              )}
+            </button>
+          ) : (
+            <button 
+              onClick={showLogin}
+              className="text-sm font-medium transition-colors"
+              style={{ color: '#8A9BBB' }}
+            >
+              Sign In
+            </button>
+          )}
+
           <a
-            href="https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment"
+            href="https://thefynprint.com/assistance-flow/global-investment"
             target="_blank"
             rel="noopener noreferrer"
-            className="block rounded-lg font-semibold text-center mt-3"
-            style={{ background: '#C9A84C', color: '#060E1F', padding: '14px 16px', fontSize: '16px', minHeight: '48px' }}
+            className="hidden sm:block px-6 py-2.5 rounded-lg font-bold text-sm transition-all hover:scale-105 shadow-lg shadow-gold/10"
+            style={{ backgroundColor: '#C5A059', color: '#060E1F' }}
           >
-            Get Free Consultation
+            Consult Expert
           </a>
         </div>
-      )}
+      </div>
+      
+      <style>{`
+        .text-gold { color: #C5A059; }
+        .text-muted { color: #8A9BBB; }
+        .border-navy { border-color: #060E1F; }
+      `}</style>
     </header>
-  )
+  );
 }

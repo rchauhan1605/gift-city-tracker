@@ -1,7 +1,9 @@
+// components/FundCard.js
 import Link from 'next/link'
+import { useState, useEffect } from 'react'
 import Tooltip from './Tooltip'
+import { getStoredUser } from '../lib/userIdentity'
 
-// Inlined from data/funds.js to remove legacy static file dependency
 const RISK_COLORS = {
   'Low': 'text-green-400',
   'Moderate': 'text-blue-400',
@@ -55,17 +57,104 @@ function formatDate(dateStr) {
   }
 }
 
-export default function FundCard({ fund }) {
+export default function FundCard({ fund, isSavedInitially = false }) {
   const riskColor = RISK_COLORS[fund.risk] || 'text-gray-400'
+  const [isSaved, setIsSaved] = useState(isSavedInitially)
+  const [showPrompt, setShowPrompt] = useState(false)
+
+  // Load wishlist state on mount from API
+  useEffect(() => {
+    const checkSaved = async () => {
+      const user = getStoredUser()
+      if (!user) return
+
+      try {
+        const res = await fetch(`/api/wishlist/get?email=${user.email}`)
+        const data = await res.json()
+        if (res.ok && data.wishlist) {
+          const saved = data.wishlist.some(item => item.fund_id === fund.id)
+          setIsSaved(saved)
+        }
+      } catch (err) {
+        console.error('Failed to load wishlist state:', err)
+      }
+    }
+    checkSaved()
+  }, [fund.id])
+
+  const toggleWishlist = async (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+
+    const user = getStoredUser()
+    if (!user) {
+      setShowPrompt(true)
+      setTimeout(() => setShowPrompt(false), 3000)
+      return
+    }
+
+    // Optimistic UI
+    const nextState = !isSaved
+    setIsSaved(nextState)
+
+    // Trigger micro-toast via custom event
+    const event = new CustomEvent('gcf-toast', {
+      detail: { 
+        message: nextState ? `♥ ${fund.name} saved` : `Removed ${fund.name}`,
+      }
+    })
+    window.dispatchEvent(event)
+
+    try {
+      const res = await fetch('/api/wishlist/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fund_id: fund.id, fund_name: fund.name, email: user.email })
+      })
+      if (!res.ok) {
+        // Rollback on error
+        setIsSaved(!nextState)
+      }
+    } catch (err) {
+      setIsSaved(!nextState)
+    }
+  }
 
   return (
-    <div className="fund-card rounded-xl border flex flex-col" style={{ background: '#122040', borderColor: '#1E3358', padding: '28px', height: '100%' }}>
+    <div className="fund-card rounded-xl border flex flex-col relative group" style={{ background: '#122040', borderColor: '#1E3358', padding: '28px', height: '100%' }}>
+      
+      {/* Heart Icon Button */}
+      <div className="absolute top-4 right-4 z-10">
+        <button 
+          onClick={toggleWishlist}
+          className="p-2 rounded-full transition-all duration-200 hover:scale-110"
+          style={{ background: 'rgba(6, 14, 31, 0.4)', backdropFilter: 'blur(4px)' }}
+          aria-label={isSaved ? "Remove from wishlist" : "Add to wishlist"}
+        >
+          {isSaved ? (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#C5A059" stroke="#C5A059" strokeWidth="2">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+            </svg>
+          ) : (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8A9BBB" strokeWidth="2" className="group-hover:stroke-white">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+            </svg>
+          )}
+        </button>
+
+        {showPrompt && (
+          <div className="absolute top-full right-0 mt-2 bg-gold text-navy px-3 py-1.5 rounded-lg text-xs font-bold animate-bounce whitespace-nowrap shadow-xl" style={{ backgroundColor: '#C5A059', color: '#060E1F' }}>
+            Sign in to save funds
+          </div>
+        )}
+      </div>
+
       {/* Top row: AMC + Status */}
-      <div className="flex items-start justify-between mb-4 gap-3">
+      <div className="flex items-start justify-between mb-4 gap-3 pr-10">
         <div>
           <div className="font-medium mb-1" style={{ color: '#C9A84C', fontSize: '14px' }}>{fund.amc}</div>
           <Link href={`/fund/${fund.id}`}>
-            <h3 className="font-semibold leading-snug" style={{ 
+            <h3 className="font-semibold leading-snug hover:text-gold transition-colors" style={{ 
               color: '#F0EDE6', 
               fontFamily: 'DM Sans', 
               fontSize: '19px', 
@@ -139,35 +228,32 @@ export default function FundCard({ fund }) {
         <ReturnBadge label="1Y" value={fund.returns['1Y']} />
       </div>
 
-      {/* Closed warning */}
-      {fund.status === 'closed' && fund.closedReason && (
-        <div className="mt-4 px-4 py-3 rounded-lg" style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', fontSize: '15px' }}>
-          {fund.closedReason}
-        </div>
-      )}
-
-      {/* NFO countdown */}
-      {fund.status === 'nfo' && (
-        <div className="mt-4 px-4 py-3 rounded-lg text-center" style={{ background: 'rgba(201,168,76,0.1)', color: '#E4C572', fontSize: '15px' }}>
-          📅 NFO Open: {formatDate(fund.nfoOpenDate)} → Closes: {formatDate(fund.nfoCloseDate)}
-        </div>
-      )}
-
       {/* Actions row */}
-      <div className="mt-auto flex flex-col sm:flex-row gap-3">
-        <Link href={`/fund/${fund.id}`} className="fund-card-cta" style={{ background: 'transparent', border: '1.5px solid #C9A84C', color: '#C9A84C' }}>
-          View Details →
+      <div className="mt-auto flex flex-col sm:flex-row gap-3 pt-6">
+        <Link href={`/fund/${fund.id}`} className="fund-card-cta flex-1 text-center py-3" style={{ background: 'transparent', border: '1.5px solid #C9A84C', color: '#C9A84C', borderRadius: '8px', fontSize: '15px', fontWeight: 600 }}>
+          View Details
         </Link>
         <a
           href={fund.consultUrl || 'https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment'}
           target="_blank"
           rel="noopener noreferrer"
-          className="fund-card-cta"
+          className="fund-card-cta flex-1 text-center py-3"
+          style={{ background: '#C9A84C', color: '#060E1F', borderRadius: '8px', fontSize: '15px', fontWeight: 700 }}
           onClick={(e) => e.stopPropagation()}
         >
-          📞 Book Free Call
+          Book Free Call
         </a>
       </div>
+
+      <style>{`
+        .return-positive { color: #22C55E; }
+        .return-negative { color: #EF4444; }
+        .return-neutral { color: #8A9BBB; }
+        .badge-open { background: rgba(34, 197, 94, 0.1); color: #22C55E; padding: 4px 12px; font-size: 11px; }
+        .badge-nfo { background: rgba(201, 168, 76, 0.1); color: #E4C572; padding: 4px 12px; font-size: 11px; }
+        .badge-closed { background: rgba(239, 68, 68, 0.1); color: #EF4444; padding: 4px 12px; font-size: 11px; }
+        .badge-upcoming { background: rgba(138, 155, 187, 0.1); color: #8A9BBB; padding: 4px 12px; font-size: 11px; }
+      `}</style>
     </div>
   )
 }
