@@ -110,10 +110,25 @@ export default function LeadCaptureModal() {
   const [timer,    setTimer]    = useState(30);
   const [attempts, setAttempts] = useState(0);
 
+  // ── Debug helper ──────────────────────────────────────────────────────────
+  const debugModal = () => {
+    console.log('gcf_lead_captured:', localStorage.getItem('gcf_lead_captured'));
+    console.log('gcf_lead_dismissed:', localStorage.getItem('gcf_lead_dismissed'));
+    console.log('gcf_user:', localStorage.getItem('gcf_user'));
+  };
+
   // ── Main initialisation — runs only client-side ───────────────────────────
   useEffect(() => {
+    debugModal();
+    console.log('Modal useEffect running');
+    console.log('pathname:', router.pathname);
+    console.log('storedUser:', getStoredUser());
+
     // Guard 1: never show on admin pages
-    if (router.pathname.startsWith('/admin')) return;
+    if (router.pathname.startsWith('/admin')) {
+      console.log('Admin page — skipping modal');
+      return;
+    }
 
     // Guard 2: check existing user in localStorage
     const storedUser = getStoredUser();
@@ -122,13 +137,18 @@ export default function LeadCaptureModal() {
       setUser(storedUser);
 
       if (needsReVerification(storedUser)) {
+        console.log('User needs re-verification — timer starting');
         // Re-verify after 30 days — show modal after 25 s
         setMode('re-verify');
         setEmail(storedUser.email);
         setName(storedUser.name || '');
-        const t = setTimeout(() => setShow(true), 25000);
+        const t = setTimeout(() => {
+          console.log('Re-verify modal appearing');
+          setShow(true);
+        }, 25000);
         return () => clearTimeout(t);
       } else {
+        console.log('Verified user — showing welcome pill');
         // Fully verified returning user — show welcome pill only
         setMode('welcome');
         setShow(true);
@@ -141,11 +161,18 @@ export default function LeadCaptureModal() {
     const dismissed = localStorage.getItem('gcf_lead_dismissed');
     if (dismissed) {
       const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
-      if (Date.now() - parseInt(dismissed, 10) < THREE_DAYS) return;
+      if (Date.now() - parseInt(dismissed, 10) < THREE_DAYS) {
+        console.log('Recently dismissed — skipping modal');
+        return;
+      }
     }
 
     // New visitor — show modal after 25 seconds
-    const t = setTimeout(() => setShow(true), 25000);
+    console.log('New user — 25s timer starting...');
+    const t = setTimeout(() => {
+      console.log('Modal appearing for new user');
+      setShow(true);
+    }, 25000);
     return () => clearTimeout(t);
 
   }, [router.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
