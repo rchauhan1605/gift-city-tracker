@@ -95,7 +95,7 @@ export default function Header() {
           )}
 
           <a
-            href="https://thefynprint.com/assistance-flow/global-investment"
+            href="https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment"
             target="_blank"
             rel="noopener noreferrer"
             className="hidden sm:block px-6 py-2.5 rounded-lg font-bold text-sm transition-all hover:scale-105 shadow-lg shadow-gold/10"

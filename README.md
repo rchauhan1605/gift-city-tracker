@@ -1,132 +1,260 @@
-# GIFT City Outbound Fund Tracker
+# Gift City Outbound Fund Tracker
 
-Built for Thefynprint by your product intern. Designed to replace the manual Excel-based tracker with an automated, SEO-optimized, Vercel-hosted solution.
+**Live:** https://gift-city-tracker.vercel.app  
+**Admin:** https://gift-city-tracker.vercel.app/admin  
+**GitHub:** https://github.com/rchauhan1605/gift-city-tracker
 
 ---
 
-## 🚀 Deploy to Vercel in 5 Minutes
+## What This Is
 
-### Step 1: Install dependencies
-```bash
-npm install
+A fund tracking platform for GIFT City outbound funds built for [Thefynprint](https://thefynprint.com). Serves two purposes:
+
+1. **SEO tool** — ranks for GIFT City fund searches; every fund has its own static, indexable page
+2. **Lead capture system** — converts visitors into paid consultation clients via email OTP registration and a consultation CTA on every page
+
+---
+
+## Features
+
+- 8 GIFT City outbound funds tracked with live NAV
+- Per-fund performance charts (NAV history via Recharts)
+- Filter and sort by status, type, risk, AMC, and returns
+- NFO alert banner for new fund offers
+- Fund comparison page (side-by-side returns + NAV)
+- Glossary page for investor education (SEO)
+- **User registration with email OTP verification** (via Resend)
+- **Fund wishlist** — heart icon on every card; persists across sessions
+- **User sidebar** with watchlist, notifications, and consultation CTA
+- **Returning user detection** — welcome pill instead of repeated modal prompts
+- **Micro-toast notifications** for wishlist actions
+- Admin dashboard — NAV entry, fund management, leads table, audit log, CSV export
+- Consultation CTA on every page pointing to the Thefynprint assistance flow
+- ISR static pages for SEO (Google indexes each fund page individually)
+- Mobile optimised for 45+ HNI audience
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Frontend + API | Next.js 14 (pages router) |
+| Database | Supabase (PostgreSQL) |
+| Email OTP | Resend |
+| Hosting | Vercel (auto-deploy on push) |
+| Charts | Recharts |
+| Styling | Tailwind CSS + custom globals |
+| Real-time data | SWR + Supabase Realtime |
+
+---
+
+## Database Tables
+
+| Table | Purpose |
+|-------|---------|
+| `funds` | Fund master data — name, AMC, ISIN, NAV, returns, status |
+| `nav_history` | Historical NAV entries per fund for charting |
+| `leads` | Registered users — name, email, OTP, verified status |
+| `wishlist` | Saved funds per user (fund_id + email FK) |
+| `notifications` | NAV update and new fund alerts per user |
+| `audit_log` | Admin action history with timestamps |
+
+---
+
+## Environment Variables Required
+
+```env
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+RESEND_API_KEY=
+RESEND_FROM_EMAIL=
+RESEND_FROM_NAME=
+NEXT_PUBLIC_SITE_URL=
+ADMIN_PASSWORD=
 ```
 
-### Step 2: Run locally to test
+Set these in Vercel → Project Settings → Environment Variables.
+
+---
+
+## Local Development
+
 ```bash
+git clone https://github.com/rchauhan1605/gift-city-tracker
+cd gift-city-tracker
+npm install
+# Create .env.local with all variables above
 npm run dev
 # Open http://localhost:3000
 ```
 
-### Step 3: Deploy to Vercel
+---
+
+## Deploy
+
+Push to `main` branch. Vercel auto-deploys in ~60 seconds.
+
 ```bash
-# Install Vercel CLI if not already
-npm i -g vercel
-
-# Deploy
-vercel
-
-# For production
-vercel --prod
-```
-
-Or: Push to GitHub → Import in Vercel dashboard → Auto-deploys on every push.
-
----
-
-## 📊 How to Update Fund Data
-
-### Manual Update (for now)
-Edit `data/funds.js` — update the `nav`, `navDate`, and `returns` fields.
-
-### Automatic (once ISINs are confirmed)
-The `/api/funds?action=refresh` endpoint auto-fetches from AMFI.
-The `vercel.json` cron job runs it every weekday at 8 PM IST automatically.
-
----
-
-## 📁 Project Structure
-
-```
-gift-city-tracker/
-├── data/
-│   └── funds.js          ← ALL fund data lives here. Edit this to add/update funds.
-├── pages/
-│   ├── index.js          ← Main tracker page (/)
-│   ├── fund/[slug].js    ← Individual fund pages (/fund/dsp-global-equity)
-│   └── api/
-│       └── funds.js      ← API + AMFI auto-fetch logic
-├── components/
-│   ├── Header.js
-│   ├── FundCard.js
-│   ├── FilterBar.js
-│   └── ConsultCTA.js
-├── styles/
-│   └── globals.css
-└── vercel.json           ← Cron job config
+git add .
+git commit -m "your message"
+git push origin main
 ```
 
 ---
 
-## ➕ Adding a New Fund
+## Admin Panel
 
-In `data/funds.js`, add a new object to the `funds` array:
+**URL:** `/admin`  
+**Login:** Password stored in `ADMIN_PASSWORD` env var
 
-```js
+**Features:**
+- Enter daily NAV for each fund
+- Add / edit / archive funds
+- View all registered leads with email
+- Export leads as CSV
+- View audit log of all admin actions
+
+---
+
+## Adding a New Fund
+
+1. Log into admin panel → click **Add New Fund**
+2. Fill all fields: name, AMC, ISIN, type, subtype, currency, risk, status
+3. Save → fund appears on live site within 60 seconds (ISR)
+4. No code changes needed
+
+---
+
+## Data Flow
+
+```
+Admin enters NAV (admin panel)
+  → Supabase stores NAV with timestamp
+    → nav_history chart updates automatically
+      → Vercel ISR rebuilds pages within 60 seconds
+        → Live site shows updated NAV
+```
+
+---
+
+## Lead Capture Flow
+
+```
+1. New visitor lands on site
+2. After 25 seconds → lead capture modal appears (bottom-right)
+3. Visitor enters name + email → OTP sent via Resend
+4. Visitor verifies OTP → stored in Supabase leads table
+5. User can now heart/save funds to their wishlist
+6. Returning user sees "Welcome back" pill instead of modal
+7. Consultation CTA drives bookings to Thefynprint
+```
+
+**Admin exclusion:** The modal is suppressed on all `/admin/*` pages.  
+**Dismissal:** If a visitor closes the modal, it will not reappear for 3 days.  
+**Re-verification:** Users are prompted to re-verify after 30 days.
+
+---
+
+## Notification System
+
+Send a notification to all users who saved a specific fund:
+
+```bash
+POST /api/notifications/send
+Content-Type: application/json
+
 {
-  id: "unique-fund-id",           // URL-friendly ID
-  name: "Full Fund Name",
-  shortName: "Short Name",
-  amc: "AMC Name",
-  type: "Equity",                 // Equity | Multi-Asset | Real Estate | Debt
-  subtype: "Global Diversified",
-  currency: "USD",
-  nav: 10.00,
-  navDate: "2025-08-01",
-  status: "open",                 // open | nfo | closed | upcoming
-  minInvestment: 500000,
-  isin: "INF...",                 // For auto AMFI fetch
-  returns: { "1M": 2.3, "3M": 5.1, "6M": 8.7, "1Y": 14.2, "SI": 12.8 },
-  inceptionDate: "2023-06-15",
-  aum: 245,
-  expenseRatio: 0.75,
-  benchmark: "MSCI World Index",
-  description: "Fund description...",
-  highlights: ["Highlight 1", "Highlight 2"],
-  risk: "High",                   // Low | Moderate | Moderate-High | High | Very High
-  navHistory: [
-    { date: "2024-08", nav: 9.45 },  // Monthly NAV for chart
-    // ...
-  ],
-  consultUrl: "https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment",
+  "type": "nav_change",
+  "fund_id": "dsp-global-equity",
+  "fund_name": "DSP Global Equity Fund",
+  "title": "NAV Updated",
+  "message": "NAV has increased to $12.50 (+2.3%)"
 }
 ```
 
----
-
-## 🔍 SEO Features Built In
-
-- **Static pages** for each fund (Google can index them)
-- **Schema.org structured data** on every page
-- **FAQ section** for long-tail keywords
-- **Meta titles & descriptions** optimized for "GIFT City fund tracker" searches
-- **Canonical URLs** set correctly
-- **No JavaScript required** to see fund data (unlike current site)
+Supported types: `nav_change` | `new_fund` | `nfo_open`
 
 ---
 
-## 📱 Design Decisions
+## API Routes
 
-- **Large text (17px base)** for 45+ audience readability
-- **High contrast** navy/gold color scheme
-- **Simple navigation** — no complex menus
-- **Card layout** — scannable at a glance
-- **CTAs throughout** — drives consultation bookings
+| Route | Method | Purpose |
+|-------|--------|---------|
+| `/api/funds` | GET | All fund data |
+| `/api/leads/send-otp` | POST | Send OTP to email |
+| `/api/leads/verify-otp` | POST | Verify OTP, create/update lead |
+| `/api/wishlist/get` | GET | Get user's saved funds |
+| `/api/wishlist/toggle` | POST | Add/remove a fund from wishlist |
+| `/api/notifications/get` | GET | Get user notifications |
+| `/api/notifications/mark-read` | POST | Mark notification as read |
+| `/api/notifications/send` | POST | Broadcast notification |
+| `/api/nav-fetch` | POST | Fetch/store NAV (admin) |
+| `/api/admin/funds` | GET/POST | Fund CRUD (admin) |
+| `/api/admin/leads` | GET | All leads (admin) |
+| `/api/admin/audit` | GET/POST | Audit log (admin) |
 
 ---
 
-## ⚠️ Important Notes
+## CTA URLs
 
-1. NAV data in `funds.js` is sample/estimated. Update with real data from your business team.
-2. Returns are illustrative. Replace with verified data before going live.
-3. ISINs need verification — the AMFI auto-fetch won't work without correct ISINs.
-4. Add disclaimer on live site: "Past performance does not guarantee future results."
+Every "Book Free Consultation" / "Consult Expert" button across the entire codebase points to:
+
+```
+https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment
+```
+
+---
+
+## Project Structure
+
+```
+pages/
+  index.js          — Homepage with fund grid + filters
+  compare.js        — Side-by-side fund comparison
+  glossary.js       — Investment glossary (SEO)
+  fund/[slug].js    — Individual fund detail pages (ISR)
+  admin/index.js    — Admin dashboard
+  admin/login.js    — Admin login
+  api/              — All API routes
+
+components/
+  Header.js         — Navigation + user avatar + CTA
+  FundCard.js       — Fund card with heart icon
+  LeadCaptureModal.js — OTP modal + welcome pill
+  UserSidebar.js    — Watchlist + notifications drawer
+  MicroToast.js     — Toast notification system
+  ConsultCTA.js     — Reusable consultation CTA
+
+lib/
+  supabaseClient.js — Supabase client (anon)
+  supabaseAdmin.js  — Supabase client (service role)
+  userIdentity.js   — localStorage helpers (storeUser, getStoredUser)
+  dataMapper.js     — Supabase → component data shape
+
+data/
+  funds.js          — Static fallback fund data
+
+styles/
+  globals.css       — Tailwind base + custom design tokens
+```
+
+---
+
+## Known Limitations
+
+- NAV data is entered manually by admin (not scraped automatically)
+- Email notifications require a manual API call (not triggered on NAV save)
+- No SMS OTP — email only via Resend
+- Free tier limits: Resend 3,000 emails/month, Supabase 500MB
+
+---
+
+## Recommended Next Steps
+
+1. **Auto NAV scraping** — scheduled Vercel cron to fetch NAV from AMFI API daily
+2. **Automated notifications** — trigger `notifications/send` automatically on NAV update
+3. **Google Analytics** — add GA4 for visitor tracking and conversion funnel
+4. **WhatsApp OTP** — add WhatsApp as alternative to email OTP for Indian users
+5. **Portfolio view** — let users track amount invested + returns over time
