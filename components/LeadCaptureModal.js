@@ -143,7 +143,7 @@ export default function LeadCaptureModal() {
       const timeSince = Date.now() - parseInt(dismissed)
       console.log('time since dismiss (ms):', timeSince)
       if (timeSince < threeDays) {
-        console.log('BLOCKED: dismissed within 3 days')
+        console.warn('⚠️ MODAL BLOCKED: Dismissed recently. Clear localStorage or open an Incognito window to reset for testing!')
         return
       }
     }
@@ -152,7 +152,7 @@ export default function LeadCaptureModal() {
     console.log('captured:', captured)
     
     if (captured) {
-      console.log('BLOCKED: already captured')
+      console.warn('⚠️ MODAL BLOCKED: Already registered. Clear localStorage or open an Incognito window to reset for testing!')
       return
     }
     
