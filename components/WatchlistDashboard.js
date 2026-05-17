@@ -128,7 +128,9 @@ export default function WatchlistDashboard() {
   const renderSparkline = (trend) => {
     if (!trend || trend.length < 2) {
       return (
-        <div style={{ color: C.dim, fontSize: '12px', fontStyle: 'italic' }}>No trend data</div>
+        <svg width="140" height="40" style={{ opacity: 0.25 }}>
+          <line x1="8" y1="20" x2="132" y2="20" stroke={C.dim} strokeWidth="1.5" strokeDasharray="4 3" strokeLinecap="round" />
+        </svg>
       );
     }
     const width = 140;
@@ -187,9 +189,34 @@ export default function WatchlistDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-[75vh] flex flex-col items-center justify-center bg-[#060E1F]">
-        <div className="animate-spin rounded-full h-10 w-10 border-2 border-t-transparent mb-4" style={{ borderColor: `${C.gold} transparent ${C.gold} transparent` }}></div>
-        <p style={{ color: C.muted, fontSize: '14px' }}>Loading your personalized portfolio dashboard...</p>
+      <div className="bg-[#060E1F] min-h-screen py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto space-y-10 animate-pulse">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 pb-6 border-b border-[#1A2D4A]">
+            <div>
+              <div className="h-4 w-28 rounded-md bg-[#1A2D4A] mb-3"></div>
+              <div className="h-9 w-56 rounded-md bg-[#1A2D4A] mb-2"></div>
+              <div className="h-4 w-80 rounded-md bg-[#1A2D4A]"></div>
+            </div>
+            <div className="h-11 w-48 rounded-xl bg-[#1A2D4A]"></div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+            {[1, 2, 3].map(i => (
+              <div key={i} className="p-6 rounded-2xl border border-[#1A2D4A] bg-[#0F1E35]">
+                <div className="h-3 w-24 rounded bg-[#1A2D4A] mb-4"></div>
+                <div className="h-8 w-16 rounded bg-[#1A2D4A]"></div>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-4">
+            {[1, 2, 3].map(i => (
+              <div key={i} className="p-6 rounded-2xl border border-[#1A2D4A] bg-[#0F1E35]">
+                <div className="h-5 w-48 rounded bg-[#1A2D4A] mb-3"></div>
+                <div className="h-4 w-full rounded bg-[#1A2D4A] mb-2"></div>
+                <div className="h-4 w-3/4 rounded bg-[#1A2D4A]"></div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
@@ -225,28 +252,28 @@ export default function WatchlistDashboard() {
               Welcome back, {user.name || 'there'}
             </h1>
             <p className="mt-1 text-sm" style={{ color: C.muted }}>
-              Manage your saved outbound funds, evaluate real-time NAV sparklines, and review 4x daily reports.
+              Your private intelligence layer for GIFT City outbound investing.
             </p>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
             <button 
               onClick={() => fetchData(user.email)}
-              className="px-4 py-2.5 rounded-xl border font-bold text-sm transition-all hover:bg-navy flex items-center gap-2"
-              style={{ borderColor: C.border, color: C.text }}
+              className="px-3 py-2 rounded-lg text-xs transition-all flex items-center gap-1.5"
+              style={{ color: C.dim, border: `1px solid ${C.border}` }}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38"/>
               </svg>
               Refresh
             </button>
             <a 
               href="https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment"
               target="_blank" rel="noopener noreferrer"
-              className="px-5 py-2.5 rounded-xl font-bold text-sm transition-transform hover:scale-[1.02] shadow-lg shadow-gold/10"
-              style={{ backgroundColor: C.gold, color: C.bg }}
+              className="px-5 py-2.5 rounded-xl font-bold text-sm transition-all hover:scale-[1.02]"
+              style={{ backgroundColor: C.gold, color: C.bg, boxShadow: `0 4px 24px rgba(197,160,89,0.25)` }}
             >
-              Book HNI Consultation
+              Book a Free Consultation
             </a>
           </div>
         </div>
@@ -270,47 +297,50 @@ export default function WatchlistDashboard() {
           </div>
 
           <div className="p-6 rounded-2xl border" style={{ background: C.card, borderColor: C.border }}>
-            <span style={{ color: C.dim, fontSize: '12px', fontWeight: 'bold', uppercase: 'true', tracking: '1px' }}>AUTOMATED UPDATES</span>
+            <span style={{ color: C.dim, fontSize: '11px', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.07em' }}>INTELLIGENCE UPDATES</span>
             <div className="text-3xl font-extrabold mt-2 flex items-baseline gap-2">
-              {notifications.length}
-              <span className="text-xs font-normal" style={{ color: C.muted }}>Daily Reports</span>
+              {notifications.length > 0 ? notifications.length : '4×'}
+              <span className="text-xs font-normal" style={{ color: C.muted }}>{notifications.length > 0 ? 'Reports Received' : 'Daily'}</span>
             </div>
+            {notifications.length === 0 && (
+              <span className="text-[11px]" style={{ color: C.dim }}>9AM · 2PM · 5PM · 9PM</span>
+            )}
           </div>
         </div>
 
-        {/* Tabs Control */}
-        <div className="flex border-b" style={{ borderColor: C.border }}>
+        {/* Tabs Control — horizontally scrollable on mobile */}
+        <div className="flex border-b overflow-x-auto" style={{ borderColor: C.border, WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}>
           <button
             onClick={() => setActiveTab('portfolio')}
-            className={`py-4 px-6 font-bold text-sm border-b-2 transition-all ${activeTab === 'portfolio' ? 'border-gold text-gold' : 'border-transparent text-dim hover:text-muted'}`}
-            style={{ borderBottomColor: activeTab === 'portfolio' ? C.gold : 'transparent', color: activeTab === 'portfolio' ? C.gold : undefined }}
+            className={`py-3.5 px-4 sm:px-6 font-bold text-sm border-b-2 transition-all whitespace-nowrap shrink-0 ${activeTab === 'portfolio' ? 'border-gold text-gold' : 'border-transparent hover:text-muted'}`}
+            style={{ borderBottomColor: activeTab === 'portfolio' ? C.gold : 'transparent', color: activeTab === 'portfolio' ? C.gold : C.dim }}
           >
-            My Portfolio Watchlist ({wishlist.length})
+            Watchlist ({wishlist.length})
           </button>
           <button
             onClick={() => setActiveTab('updates')}
-            className={`py-4 px-6 font-bold text-sm border-b-2 transition-all relative ${activeTab === 'updates' ? 'border-gold text-gold' : 'border-transparent text-dim hover:text-muted'}`}
-            style={{ borderBottomColor: activeTab === 'updates' ? C.gold : 'transparent', color: activeTab === 'updates' ? C.gold : undefined }}
+            className={`py-3.5 px-4 sm:px-6 font-bold text-sm border-b-2 transition-all relative whitespace-nowrap shrink-0 ${activeTab === 'updates' ? 'border-gold text-gold' : 'border-transparent hover:text-muted'}`}
+            style={{ borderBottomColor: activeTab === 'updates' ? C.gold : 'transparent', color: activeTab === 'updates' ? C.gold : C.dim }}
           >
-            4x Daily Reports ({notifications.length})
+            Daily Reports
             {unreadCount > 0 && (
-              <span className="absolute top-3 right-1.5 w-2.5 h-2.5 rounded-full bg-[#EF4444]"></span>
+              <span className="absolute top-3 right-1.5 w-2 h-2 rounded-full bg-[#EF4444]"></span>
             )}
           </button>
           <button
             onClick={() => setActiveTab('news')}
-            className={`py-4 px-6 font-bold text-sm border-b-2 transition-all ${activeTab === 'news' ? 'border-gold text-gold' : 'border-transparent text-dim hover:text-muted'}`}
-            style={{ borderBottomColor: activeTab === 'news' ? C.gold : 'transparent', color: activeTab === 'news' ? C.gold : undefined }}
+            className={`py-3.5 px-4 sm:px-6 font-bold text-sm border-b-2 transition-all whitespace-nowrap shrink-0 ${activeTab === 'news' ? 'border-gold text-gold' : 'border-transparent hover:text-muted'}`}
+            style={{ borderBottomColor: activeTab === 'news' ? C.gold : 'transparent', color: activeTab === 'news' ? C.gold : C.dim }}
           >
-            Portfolio News Feed ({news.length})
+            News Feed
           </button>
           <button
             onClick={() => setActiveTab('insights')}
-            className={`py-4 px-6 font-bold text-sm border-b-2 transition-all flex items-center gap-2 ${activeTab === 'insights' ? 'border-gold text-gold' : 'border-transparent text-dim hover:text-muted'}`}
-            style={{ borderBottomColor: activeTab === 'insights' ? C.gold : 'transparent', color: activeTab === 'insights' ? C.gold : undefined }}
+            className={`py-3.5 px-4 sm:px-6 font-bold text-sm border-b-2 transition-all flex items-center gap-2 whitespace-nowrap shrink-0 ${activeTab === 'insights' ? 'border-gold text-gold' : 'border-transparent hover:text-muted'}`}
+            style={{ borderBottomColor: activeTab === 'insights' ? C.gold : 'transparent', color: activeTab === 'insights' ? C.gold : C.dim }}
           >
-            AI Insights & Telemetry
-            <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm" style={{ color: C.gold, border: `1px solid ${C.gold}30`, backgroundColor: 'rgba(197, 160, 89, 0.1)' }}>BETA</span>
+            Intelligence
+            <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm" style={{ color: C.green, border: `1px solid rgba(74,222,128,0.35)`, backgroundColor: 'rgba(74,222,128,0.08)' }}>LIVE</span>
           </button>
         </div>
 
@@ -506,16 +536,21 @@ export default function WatchlistDashboard() {
 
             {notifications.length === 0 ? (
               <div className="py-16 text-center border rounded-2xl" style={{ borderColor: C.border, background: C.card }}>
-                <p style={{ color: C.muted, fontSize: '15px' }}>No daily updates received yet.</p>
-                <p style={{ color: C.dim, fontSize: '13px', marginTop: '4px' }}>Updates are generated 4 times daily (9AM, 2PM, 5PM, 9PM) once you track funds.</p>
+                <div className="w-12 h-12 rounded-full mx-auto mb-4 flex items-center justify-center" style={{ background: 'rgba(197,160,89,0.07)', border: `1px solid rgba(197,160,89,0.2)` }}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="2">
+                    <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                  </svg>
+                </div>
+                <p className="font-bold text-base mb-2" style={{ color: C.text }}>Your first report is being prepared.</p>
+                <p style={{ color: C.muted, fontSize: '14px', maxWidth: '340px', margin: '0 auto' }}>We compile personalized portfolio intelligence at 9AM, 2PM, 5PM and 9PM daily. Reports appear here once your funds are tracked.</p>
               </div>
             ) : (
-              <div className="space-y-8 max-h-[80vh] overflow-y-auto pr-2">
+              <div className="space-y-8">
                 {notifications.map(n => {
                   const dateObj = new Date(n.created_at);
                   const formattedTime = dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
                   const formattedDate = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-                  const payload = n.message || {};
+                  const payload = (() => { try { return typeof n.message === 'string' ? JSON.parse(n.message) : (n.message || {}); } catch { return {}; } })();
                   
                   return (
                     <div key={n.id} className="p-6 sm:p-8 rounded-2xl border space-y-6" style={{ background: C.card, borderColor: C.border }}>
@@ -575,14 +610,14 @@ export default function WatchlistDashboard() {
                       {payload.articles && payload.articles.length > 0 && (
                         <div className="space-y-4">
                           <h4 className="text-[11px] font-bold uppercase tracking-widest border-b pb-2" style={{ color: C.muted, borderColor: C.border }}>
-                            Curated Intelligence News Feed
+                            Market Coverage
                           </h4>
                           <div className="space-y-3">
                             {payload.articles.map((art, idx) => (
                               <div key={idx} className="p-4 rounded-xl border hover:border-gold/20 transition-all" style={{ background: '#091325', borderColor: C.border }}>
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: C.gold }}>
-                                    {art.source} • {art.published_at}
+                                    {art.source}{art.published_at ? ` · ${new Date(art.published_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}
                                   </span>
                                   {art.sentiment && (
                                     <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded" style={{ 
@@ -675,20 +710,20 @@ export default function WatchlistDashboard() {
           </div>
         )}
 
-        {/* Tab 4: AI Insights & Telemetry */}
+        {/* Tab 4: Portfolio Intelligence */}
         {activeTab === 'insights' && (
           <div className="space-y-6 animate-fade-in">
             {/* Header / Key Takeaways */}
             <div className="p-6 rounded-2xl border" style={{ background: C.card, borderColor: C.border }}>
               <div className="flex items-center gap-3 mb-4">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="2">
-                  <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="2">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
                 </svg>
-                <h2 className="text-xl font-bold">Executive AI Summary</h2>
+                <h2 className="text-xl font-bold">Portfolio Intelligence Summary</h2>
               </div>
               
               {(!insights || (!insights.keyTakeaways?.length && !insights.diversification && !insights.sentiment)) ? (
-                <p style={{ color: C.muted }} className="text-sm">Processing telemetry... Add funds to your watchlist to generate insights.</p>
+                <p style={{ color: C.muted }} className="text-sm">Add funds to your watchlist to generate a personalized intelligence summary.</p>
               ) : (
                 <div className="space-y-4">
                   {(insights.keyTakeaways || []).map((point, idx) => (

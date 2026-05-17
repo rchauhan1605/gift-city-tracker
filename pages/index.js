@@ -212,7 +212,7 @@ export default function Home({ allFunds: initialFunds }) {
               GIFT City Outbound Funds
             </h1>
             <p className="max-w-2xl" style={{ color: '#8A9BBB', fontSize: '18px', lineHeight: 1.75 }}>
-              Live NAV, performance tracking, and expert guidance for all GIFT City outbound investment funds. Updated daily from AMFI.
+              India's only dedicated tracker for GIFT City IFSC outbound funds — live NAV, 1-year performance, and 4× daily portfolio intelligence for HNI investors beyond the LRS cap.
             </p>
 
             {/* Stats row */}
