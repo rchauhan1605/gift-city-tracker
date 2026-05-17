@@ -1,0 +1,605 @@
+// components/WatchlistDashboard.js
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { getStoredUser } from '../lib/userIdentity';
+
+const C = {
+  bg:      '#060E1F',
+  card:    '#0F1E35',
+  border:  '#1A2D4A',
+  text:    '#F0EDE6',
+  muted:   '#8A9BBB',
+  dim:     '#52617A',
+  gold:    '#C5A059',
+  green:   '#4ADE80',
+  red:     '#F87171',
+  blue:    '#3B82F6',
+};
+
+export default function WatchlistDashboard() {
+  const [user, setUser] = useState(null);
+  const [wishlist, setWishlist] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [news, setNews] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [expandedUpdate, setExpandedUpdate] = useState(null);
+  const [activeTab, setActiveTab] = useState('portfolio'); // 'portfolio' | 'updates' | 'news'
+
+  useEffect(() => {
+    const storedUser = getStoredUser();
+    setUser(storedUser);
+    if (!storedUser) {
+      setLoading(false);
+      return;
+    }
+    fetchData(storedUser.email);
+  }, []);
+
+  const fetchData = async (email) => {
+    setLoading(true);
+    try {
+      // 1. Fetch Watchlist
+      const wRes = await fetch(`/api/wishlist/get?email=${email}`);
+      const wData = await wRes.json();
+      if (wRes.ok) setWishlist(wData.wishlist || []);
+
+      // 2. Fetch Notifications
+      const nRes = await fetch(`/api/notifications/get?email=${email}`);
+      const nData = await nRes.json();
+      if (nRes.ok) {
+        const watchlistUpdates = (nData.notifications || []).filter(n => n.type === 'watchlist_update');
+        setNotifications(watchlistUpdates);
+        if (watchlistUpdates.length > 0) {
+          setExpandedUpdate(watchlistUpdates[0].id); // expand latest by default
+        }
+      }
+
+      // 3. Fetch Real-time News Feed
+      const newsRes = await fetch(`/api/notifications/news-feed?email=${email}`);
+      const newsData = await newsRes.json();
+      if (newsRes.ok) setNews(newsData.articles || []);
+
+    } catch (err) {
+      console.error('Watchlist dashboard fetch error:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const markAllRead = async () => {
+    if (!user) return;
+    try {
+      const res = await fetch('/api/notifications/mark-read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: user.email, notification_id: 'all' })
+      });
+      if (res.ok) {
+        setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+      }
+    } catch (err) {
+      console.error('Mark all read error:', err);
+    }
+  };
+
+  const toggleWishlist = async (fundId, fundName) => {
+    if (!user) return;
+    try {
+      const res = await fetch('/api/wishlist/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: user.email, fund_id: fundId, fund_name: fundName })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (!data.saved) {
+          setWishlist(prev => prev.filter(item => item.fund_id !== fundId));
+        }
+      }
+    } catch (err) {
+      console.error('Toggle wishlist error:', err);
+    }
+  };
+
+  // Safe client-side local storage cleanup triggers trigger modal
+  const openIdentityModal = () => {
+    window.dispatchEvent(new Event('open-identity-modal'));
+  };
+
+  // Renders a high-fidelity SVG sparkline of the NAV trend
+  const renderSparkline = (trend) => {
+    if (!trend || trend.length < 2) {
+      return (
+        <div style={{ color: C.dim, fontSize: '12px', fontStyle: 'italic' }}>No trend data</div>
+      );
+    }
+    const width = 140;
+    const height = 40;
+    const min = Math.min(...trend);
+    const max = Math.max(...trend);
+    const range = max - min || 1;
+    
+    const points = trend.map((val, index) => {
+      const x = (index / (trend.length - 1)) * width;
+      const y = height - 4 - ((val - min) / range) * (height - 8); // pad points
+      return `${x},${y}`;
+    }).join(' ');
+
+    const isUp = trend[trend.length - 1] >= trend[0];
+    const strokeColor = isUp ? C.green : C.red;
+
+    return (
+      <svg width={width} height={height} className="overflow-visible">
+        <polyline
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={points}
+        />
+      </svg>
+    );
+  };
+
+  if (!user) {
+    return (
+      <div className="min-h-[70vh] flex flex-col items-center justify-center p-8 text-center bg-[#060E1F]">
+        <div className="max-w-md p-8 rounded-2xl border bg-[#0F1E35] border-[#1A2D4A] shadow-2xl">
+          <div className="w-16 h-16 bg-[#C5A059]/10 rounded-full flex items-center justify-center mx-auto mb-6">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+          </div>
+          <h2 className="text-2xl font-bold mb-3 text-[#F0EDE6]">Access Your Watchlist</h2>
+          <p className="text-[#8A9BBB] mb-6 text-sm leading-relaxed">
+            Register or log in to track outbound funds, view custom NAV sparklines, and receive 4x daily market reports.
+          </p>
+          <button
+            onClick={openIdentityModal}
+            className="w-full py-3.5 rounded-xl font-bold transition-all hover:scale-[1.02] shadow-lg shadow-gold/10"
+            style={{ backgroundColor: C.gold, color: C.bg }}
+          >
+            Access Dashboard Now
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-[75vh] flex flex-col items-center justify-center bg-[#060E1F]">
+        <div className="animate-spin rounded-full h-10 w-10 border-2 border-t-transparent mb-4" style={{ borderColor: `${C.gold} transparent ${C.gold} transparent` }}></div>
+        <p style={{ color: C.muted, fontSize: '14px' }}>Loading your personalized portfolio dashboard...</p>
+      </div>
+    );
+  }
+
+  // Portfolio average returns calculation
+  const validReturns = wishlist
+    .map(item => item.fund_details?.return_1y)
+    .filter(r => r !== null && r !== undefined);
+  const avgReturn = validReturns.length > 0 
+    ? (validReturns.reduce((a, b) => a + b, 0) / validReturns.length).toFixed(2)
+    : '—';
+
+  const unreadCount = notifications.filter(n => !n.is_read).length;
+
+  return (
+    <div className="bg-[#060E1F] min-h-screen text-[#F0EDE6] py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-10">
+        
+        {/* Header Section */}
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 pb-6 border-b border-[#1A2D4A]">
+          <div>
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded bg-[#C5A059]/10" style={{ color: C.gold }}>
+                HNI Premium Suite
+              </span>
+              {unreadCount > 0 && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EF4444] text-[#F0EDE6] animate-pulse">
+                  {unreadCount} New Update{unreadCount > 1 ? 's' : ''}
+                </span>
+              )}
+            </div>
+            <h1 className="text-3xl font-extrabold tracking-tight mt-2 sm:text-4xl">
+              Welcome back, {user.name || 'there'}
+            </h1>
+            <p className="mt-1 text-sm" style={{ color: C.muted }}>
+              Manage your saved outbound funds, evaluate real-time NAV sparklines, and review 4x daily reports.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <button 
+              onClick={() => fetchData(user.email)}
+              className="px-4 py-2.5 rounded-xl border font-bold text-sm transition-all hover:bg-navy flex items-center gap-2"
+              style={{ borderColor: C.border, color: C.text }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+              </svg>
+              Refresh
+            </button>
+            <a 
+              href="https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment"
+              target="_blank" rel="noopener noreferrer"
+              className="px-5 py-2.5 rounded-xl font-bold text-sm transition-transform hover:scale-[1.02] shadow-lg shadow-gold/10"
+              style={{ backgroundColor: C.gold, color: C.bg }}
+            >
+              Book HNI Consultation
+            </a>
+          </div>
+        </div>
+
+        {/* Metrics Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div className="p-6 rounded-2xl border" style={{ background: C.card, borderColor: C.border }}>
+            <span style={{ color: C.dim, fontSize: '12px', fontWeight: 'bold', uppercase: 'true', tracking: '1px' }}>TRACKED MUTUAL FUNDS</span>
+            <div className="text-3xl font-extrabold mt-2 flex items-baseline gap-2">
+              {wishlist.length}
+              <span className="text-xs font-normal" style={{ color: C.muted }}>Saved Funds</span>
+            </div>
+          </div>
+          
+          <div className="p-6 rounded-2xl border" style={{ background: C.card, borderColor: C.border }}>
+            <span style={{ color: C.dim, fontSize: '12px', fontWeight: 'bold', uppercase: 'true', tracking: '1px' }}>AVERAGE 1-YEAR RETURN</span>
+            <div className="text-3xl font-extrabold mt-2 flex items-baseline gap-2" style={{ color: avgReturn !== '—' ? C.green : C.text }}>
+              {avgReturn !== '—' ? `${avgReturn}%` : '—'}
+              <span className="text-xs font-normal" style={{ color: C.muted }}>Net Return</span>
+            </div>
+          </div>
+
+          <div className="p-6 rounded-2xl border" style={{ background: C.card, borderColor: C.border }}>
+            <span style={{ color: C.dim, fontSize: '12px', fontWeight: 'bold', uppercase: 'true', tracking: '1px' }}>AUTOMATED UPDATES</span>
+            <div className="text-3xl font-extrabold mt-2 flex items-baseline gap-2">
+              {notifications.length}
+              <span className="text-xs font-normal" style={{ color: C.muted }}>Daily Reports</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Tabs Control */}
+        <div className="flex border-b" style={{ borderColor: C.border }}>
+          <button
+            onClick={() => setActiveTab('portfolio')}
+            className={`py-4 px-6 font-bold text-sm border-b-2 transition-all ${activeTab === 'portfolio' ? 'border-gold text-gold' : 'border-transparent text-dim hover:text-muted'}`}
+            style={{ borderBottomColor: activeTab === 'portfolio' ? C.gold : 'transparent', color: activeTab === 'portfolio' ? C.gold : undefined }}
+          >
+            My Portfolio Watchlist ({wishlist.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('updates')}
+            className={`py-4 px-6 font-bold text-sm border-b-2 transition-all relative ${activeTab === 'updates' ? 'border-gold text-gold' : 'border-transparent text-dim hover:text-muted'}`}
+            style={{ borderBottomColor: activeTab === 'updates' ? C.gold : 'transparent', color: activeTab === 'updates' ? C.gold : undefined }}
+          >
+            4x Daily Reports ({notifications.length})
+            {unreadCount > 0 && (
+              <span className="absolute top-3 right-1.5 w-2.5 h-2.5 rounded-full bg-[#EF4444]"></span>
+            )}
+          </button>
+          <button
+            onClick={() => setActiveTab('news')}
+            className={`py-4 px-6 font-bold text-sm border-b-2 transition-all ${activeTab === 'news' ? 'border-gold text-gold' : 'border-transparent text-dim hover:text-muted'}`}
+            style={{ borderBottomColor: activeTab === 'news' ? C.gold : 'transparent', color: activeTab === 'news' ? C.gold : undefined }}
+          >
+            Portfolio News Feed ({news.length})
+          </button>
+        </div>
+
+        {/* Tab 1: Portfolio Watchlist */}
+        {activeTab === 'portfolio' && (
+          <div className="space-y-6">
+            {wishlist.length === 0 ? (
+              <div className="p-16 text-center border-2 border-dashed rounded-3xl" style={{ borderColor: C.border, background: C.card }}>
+                <div className="w-16 h-16 bg-[#C5A059]/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <span style={{ color: C.gold, fontSize: '28px' }}>♡</span>
+                </div>
+                <h3 className="text-xl font-bold mb-2">No Saved Funds</h3>
+                <p className="text-sm max-w-md mx-auto mb-6" style={{ color: C.muted }}>
+                  Track international mutual funds easily! Tap the golden heart icon on any fund card on the home page to start seeing detailed daily analytics.
+                </p>
+                <Link href="/" className="px-6 py-3 rounded-xl font-bold inline-block" style={{ backgroundColor: C.gold, color: C.bg }}>
+                  Browse All Funds
+                </Link>
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border" style={{ borderColor: C.border, background: C.card }}>
+                <table className="min-w-full divide-y" style={{ divideColor: C.border }}>
+                  <thead>
+                    <tr style={{ background: '#091325' }}>
+                      <th className="px-6 py-4 text-left text-xs font-bold uppercase tracking-wider" style={{ color: C.muted }}>Fund Details</th>
+                      <th className="px-6 py-4 text-right text-xs font-bold uppercase tracking-wider" style={{ color: C.muted }}>Current NAV</th>
+                      <th className="px-6 py-4 text-center text-xs font-bold uppercase tracking-wider" style={{ color: C.muted }}>7-Day NAV Trend</th>
+                      <th className="px-6 py-4 text-right text-xs font-bold uppercase tracking-wider" style={{ color: C.muted }}>1-Year Returns</th>
+                      <th className="px-6 py-4 text-right text-xs font-bold uppercase tracking-wider" style={{ color: C.muted }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y" style={{ divideColor: C.border }}>
+                    {wishlist.map(item => {
+                      const fund = item.fund_details || {};
+                      
+                      // extract nav history points safely
+                      const historyPoints = (fund.nav_history || [])
+                        .sort((a, b) => new Date(a.nav_date) - new Date(b.nav_date))
+                        .slice(-7)
+                        .map(h => parseFloat(h.nav_value));
+
+                      const returns = fund.return_1y !== null && fund.return_1y !== undefined 
+                        ? `${fund.return_1y.toFixed(2)}%`
+                        : '—';
+                      
+                      return (
+                        <tr key={item.id} className="hover:bg-navy/15 transition-all">
+                          <td className="px-6 py-5 whitespace-nowrap">
+                            <div className="flex flex-col">
+                              <Link href={`/fund/${item.fund_id}`} className="font-bold text-sm sm:text-base hover:text-gold transition-colors" style={{ color: C.text }}>
+                                {item.fund_name}
+                              </Link>
+                              <span className="text-xs mt-0.5" style={{ color: C.dim }}>{fund.amc || 'Mutual Fund'} • ISIN: {fund.isin || '—'}</span>
+                            </div>
+                          </td>
+                          <td className="px-6 py-5 text-right whitespace-nowrap">
+                            <span className="font-mono font-bold text-sm sm:text-base">${fund.nav?.toFixed(2) || '—'}</span>
+                            <span className="block text-[10px] mt-0.5" style={{ color: C.dim }}>Updated: {fund.nav_date || '—'}</span>
+                          </td>
+                          <td className="px-6 py-5 text-center whitespace-nowrap flex items-center justify-center">
+                            {renderSparkline(historyPoints)}
+                          </td>
+                          <td className="px-6 py-5 text-right whitespace-nowrap font-mono font-bold" style={{ color: fund.return_1y >= 0 ? C.green : C.text }}>
+                            {returns}
+                          </td>
+                          <td className="px-6 py-5 text-right whitespace-nowrap">
+                            <div className="flex items-center justify-end gap-3">
+                              <Link href={`/fund/${item.fund_id}`} className="text-xs px-3 py-1.5 rounded-lg border font-bold hover:bg-navy transition-all" style={{ borderColor: C.border, color: C.text }}>
+                                View Analytics
+                              </Link>
+                              <button 
+                                onClick={() => toggleWishlist(item.fund_id, item.fund_name)}
+                                className="text-xs px-3 py-1.5 rounded-lg border font-bold hover:bg-red/10 hover:text-red hover:border-red transition-all"
+                                style={{ borderColor: C.border, color: C.muted }}
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab 2: 4x Daily Updates */}
+        {activeTab === 'updates' && (
+          <div className="space-y-6">
+            <div className="flex justify-between items-center mb-2">
+              <h2 className="text-xl font-bold">Personalized Updates History</h2>
+              {unreadCount > 0 && (
+                <button
+                  onClick={markAllRead}
+                  className="text-xs font-bold text-gold hover:underline"
+                  style={{ color: C.gold }}
+                >
+                  Mark all as read
+                </button>
+              )}
+            </div>
+
+            {notifications.length === 0 ? (
+              <div className="py-16 text-center border rounded-2xl" style={{ borderColor: C.border, background: C.card }}>
+                <p style={{ color: C.muted, fontSize: '15px' }}>No daily updates received yet.</p>
+                <p style={{ color: C.dim, fontSize: '13px', marginTop: '4px' }}>Updates are generated 4 times daily (9AM, 2PM, 5PM, 9PM) once you track funds.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                
+                {/* Notification List Feed */}
+                <div className="lg:col-span-1 space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+                  {notifications.map(n => {
+                    const isSelected = expandedUpdate === n.id;
+                    const dateObj = new Date(n.created_at);
+                    const formattedTime = dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+                    const formattedDate = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                    
+                    return (
+                      <div
+                        key={n.id}
+                        onClick={() => setExpandedUpdate(n.id)}
+                        className={`p-4 rounded-xl border cursor-pointer transition-all ${isSelected ? 'border-gold bg-[#12243d]/30' : 'border-border bg-card hover:border-gold/20'}`}
+                        style={{ 
+                          backgroundColor: isSelected ? 'rgba(197, 160, 89, 0.05)' : C.card,
+                          borderColor: isSelected ? C.gold : C.border
+                        }}
+                      >
+                        <div className="flex justify-between items-start gap-2">
+                          <span className="text-[10px] uppercase font-bold tracking-wider" style={{ color: C.gold }}>
+                            {formattedDate} • {formattedTime}
+                          </span>
+                          {!n.is_read && (
+                            <span className="w-2 h-2 rounded-full bg-red mt-1 shrink-0 animate-pulse"></span>
+                          )}
+                        </div>
+                        <h4 className="font-bold text-sm sm:text-base mt-2 line-clamp-2 leading-snug" style={{ color: C.text }}>
+                          {n.title}
+                        </h4>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Expanded Report Detailed View */}
+                <div className="lg:col-span-2 space-y-6">
+                  {(() => {
+                    const activeReport = notifications.find(n => n.id === expandedUpdate);
+                    if (!activeReport) {
+                      return (
+                        <div className="h-full flex items-center justify-center p-10 border rounded-2xl" style={{ borderColor: C.border, background: C.card }}>
+                          <p style={{ color: C.muted }}>Select an update report on the left to expand details.</p>
+                        </div>
+                      );
+                    }
+
+                    const payload = activeReport.message;
+                    if (!payload || typeof payload !== 'object') return null;
+
+                    return (
+                      <div className="p-6 sm:p-8 rounded-2xl border space-y-8" style={{ background: C.card, borderColor: C.border }}>
+                        
+                        {/* Report Header */}
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: C.gold }}>
+                              Watchlist Report Detailed Breakdown
+                            </span>
+                          </div>
+                          <h3 className="text-xl sm:text-2xl font-bold mt-1" style={{ color: C.text }}>
+                            {payload.title}
+                          </h3>
+                          <span className="text-xs mt-1 block" style={{ color: C.dim }}>
+                            Generated on: {new Date(activeReport.created_at).toLocaleString()}
+                          </span>
+                        </div>
+
+                        {/* NAV Performance Cards */}
+                        <div className="space-y-4">
+                          <h4 className="text-xs font-bold uppercase tracking-widest border-b pb-2" style={{ color: C.muted, borderColor: C.border }}>
+                            Watchlist Fund Analytics
+                          </h4>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {payload.updates.map((up, idx) => {
+                              const isUp = up.change >= 0;
+                              return (
+                                <div key={idx} className="p-4 rounded-xl border flex flex-col justify-between" style={{ background: '#091325', borderColor: C.border }}>
+                                  <div className="flex justify-between items-start">
+                                    <span className="font-bold text-sm line-clamp-1 max-w-[70%]" style={{ color: C.text }}>{up.fund_name}</span>
+                                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded" style={{ backgroundColor: isUp ? 'rgba(74, 222, 128, 0.1)' : 'rgba(248, 113, 113, 0.1)', color: isUp ? C.green : C.red }}>
+                                      {isUp ? '+' : ''}{up.change_pct.toFixed(2)}%
+                                    </span>
+                                  </div>
+                                  <div className="flex justify-between items-end mt-4">
+                                    <div>
+                                      <span className="text-[10px] block" style={{ color: C.muted }}>CURRENT NAV</span>
+                                      <span className="font-mono font-bold text-lg">${up.current_nav.toFixed(2)}</span>
+                                    </div>
+                                    <div className="shrink-0">
+                                      {renderSparkline(up.trend)}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* News Stream */}
+                        <div className="space-y-4">
+                          <h4 className="text-xs font-bold uppercase tracking-widest border-b pb-2" style={{ color: C.muted, borderColor: C.border }}>
+                            Curated Intelligence News Feed
+                          </h4>
+                          <div className="space-y-4">
+                            {payload.articles.map((art, idx) => (
+                              <div key={idx} className="p-4 rounded-xl border hover:border-gold/20 transition-all" style={{ background: '#091325', borderColor: C.border }}>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: C.gold }}>
+                                    {art.source} • {art.published_at}
+                                  </span>
+                                </div>
+                                <h5 className="font-bold text-sm mt-1.5 leading-snug" style={{ color: C.text }}>{art.title}</h5>
+                                <p className="text-xs mt-1 leading-relaxed" style={{ color: C.muted }}>{art.summary}</p>
+                                <a 
+                                  href={art.url} 
+                                  target="_blank" 
+                                  rel="noopener noreferrer" 
+                                  className="text-xs font-bold mt-2 inline-block hover:underline"
+                                  style={{ color: C.gold }}
+                                >
+                                  Read Full Article →
+                                </a>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Consultation Mini-Banner */}
+                        <div className="p-6 rounded-xl text-center border" style={{ background: 'linear-gradient(135deg, #1A2D4A 0%, #091325 100%)', borderColor: C.border }}>
+                          <h5 className="font-bold mb-2 text-sm sm:text-base">Speak with an International Investment Advisor</h5>
+                          <p className="text-xs max-w-md mx-auto mb-4" style={{ color: C.muted }}>
+                            Get direct professional reviews on these update trends. Secure a completely free portfolio strategy session.
+                          </p>
+                          <a 
+                            href="https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment"
+                            target="_blank" rel="noopener noreferrer"
+                            className="inline-block px-6 py-2 rounded-lg font-bold text-xs transition-transform hover:scale-[1.02]"
+                            style={{ backgroundColor: C.gold, color: C.bg }}
+                          >
+                            Book Call Now
+                          </a>
+                        </div>
+
+                      </div>
+                    );
+                  })()}
+                </div>
+
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab 3: Real-time news feed matching saved funds */}
+        {activeTab === 'news' && (
+          <div className="space-y-6">
+            <h2 className="text-xl font-bold">Matched Portfolio Intelligence Stream</h2>
+            {news.length === 0 ? (
+              <div className="py-16 text-center border rounded-2xl" style={{ borderColor: C.border, background: C.card }}>
+                <p style={{ color: C.muted, fontSize: '15px' }}>No matching news found.</p>
+                <p style={{ color: C.dim, fontSize: '13px', marginTop: '4px' }}>Save international mutual funds on the watchlist to compile relevant articles here.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {news.map((art, idx) => (
+                  <div key={idx} className="p-6 rounded-2xl border flex flex-col justify-between" style={{ background: C.card, borderColor: C.border }}>
+                    <div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#C5A059]/10" style={{ color: C.gold }}>
+                          {art.fund_name || 'GIFT City IFSC'}
+                        </span>
+                        <span className="text-[11px]" style={{ color: C.dim }}>
+                          {art.published_at}
+                        </span>
+                      </div>
+                      <h4 className="font-bold text-base sm:text-lg mt-3 leading-snug hover:text-gold transition-colors" style={{ color: C.text }}>
+                        {art.title}
+                      </h4>
+                      <p className="text-xs sm:text-sm mt-2 leading-relaxed" style={{ color: C.muted }}>
+                        {art.summary}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between mt-6 pt-4 border-t border-[#1A2D4A]">
+                      <span className="text-xs" style={{ color: C.dim }}>Source: <strong style={{ color: C.muted }}>{art.source}</strong></span>
+                      <a 
+                        href={art.url} 
+                        target="_blank" 
+                        rel="noopener noreferrer" 
+                        className="text-xs font-bold hover:underline"
+                        style={{ color: C.gold }}
+                      >
+                        Read Article →
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+}

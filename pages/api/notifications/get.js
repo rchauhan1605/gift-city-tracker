@@ -38,7 +38,18 @@ export default async function handler(req, res) {
 
     if (countError) throw countError;
 
-    return res.status(200).json({ notifications: notifications || [], unread: unread || 0 });
+    const parsedNotifications = (notifications || []).map(n => {
+      if (n.type === 'watchlist_update') {
+        try {
+          return { ...n, message: JSON.parse(n.message) };
+        } catch (e) {
+          // fallback to raw message
+        }
+      }
+      return n;
+    });
+
+    return res.status(200).json({ notifications: parsedNotifications, unread: unread || 0 });
   } catch (err) {
     console.error('Notifications Get Error:', err);
     return res.status(500).json({ error: 'Internal server error' });

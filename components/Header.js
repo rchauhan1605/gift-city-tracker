@@ -62,6 +62,9 @@ export default function Header() {
           <Link href="/compare" className={`text-sm font-medium transition-colors ${router.pathname === '/compare' ? 'text-gold' : 'text-muted hover:text-white'}`}>
             Compare
           </Link>
+          <Link href="/watchlist" className={`text-sm font-medium transition-colors ${router.pathname === '/watchlist' ? 'text-gold' : 'text-muted hover:text-white'}`}>
+            Watchlist
+          </Link>
         </nav>
 
         <div className="flex items-center gap-6">

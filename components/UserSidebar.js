@@ -151,6 +151,25 @@ export default function UserSidebar() {
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-8">
+          {/* Watchlist Dashboard Link */}
+          <div>
+            <Link 
+              href="/watchlist"
+              onClick={() => setIsOpen(false)}
+              className="flex items-center justify-between p-4 rounded-xl border font-bold text-sm transition-all hover:scale-[1.01]"
+              style={{ background: 'linear-gradient(135deg, #1A2D4A 0%, #0F1E35 100%)', borderColor: C.gold, color: C.text }}
+            >
+              <div className="flex items-center gap-3">
+                <span style={{ fontSize: '18px' }}>📊</span>
+                <div>
+                  <span className="block font-bold">Watchlist Dashboard</span>
+                  <span className="block text-[11px] font-normal" style={{ color: C.muted }}>Interactive charts &amp; 4x daily reports</span>
+                </div>
+              </div>
+              <span style={{ color: C.gold, fontSize: '16px' }}>→</span>
+            </Link>
+          </div>
+
           {/* Wishlist Section */}
           <section>
             <div className="flex items-center justify-between mb-4">

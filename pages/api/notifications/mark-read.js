@@ -20,11 +20,16 @@ export default async function handler(req, res) {
     if (!lead) return res.status(404).json({ error: 'User not found' });
 
     // 2. Mark as read
-    const { error: updateError } = await supabase
+    let query = supabase
       .from('notifications')
       .update({ is_read: true })
-      .eq('id', notification_id)
       .eq('lead_id', lead.id);
+
+    if (notification_id !== 'all') {
+      query = query.eq('id', notification_id);
+    }
+
+    const { error: updateError } = await query;
 
     if (updateError) throw updateError;
 
