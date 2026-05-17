@@ -348,17 +348,61 @@ export default function WatchlistDashboard() {
         {activeTab === 'portfolio' && (
           <div className="space-y-6">
             {wishlist.length === 0 ? (
-              <div className="p-16 text-center border-2 border-dashed rounded-3xl" style={{ borderColor: C.border, background: C.card }}>
-                <div className="w-16 h-16 bg-[#C5A059]/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <span style={{ color: C.gold, fontSize: '28px' }}>♡</span>
+              <div className="space-y-10 animate-fade-in">
+                {/* Visual Onboarding State */}
+                <div className="p-8 sm:p-12 text-center rounded-3xl border border-[#1A2D4A]" style={{ background: C.card }}>
+                  <div className="max-w-2xl mx-auto space-y-6">
+                    <span className="text-xs font-bold uppercase tracking-widest px-3 py-1 rounded bg-[#C5A059]/10" style={{ color: C.gold }}>
+                      Intelligence Pipeline Inactive
+                    </span>
+                    <h2 className="text-2xl sm:text-3xl font-extrabold" style={{ color: C.text }}>
+                      Initialize Your Outbound Watchlist
+                    </h2>
+                    <p className="text-sm sm:text-base leading-relaxed" style={{ color: C.muted }}>
+                      Shortlist and track global investment funds tax-efficiently. Once funds are added, your executive dashboard automatically aggregates valuation telemetry, returns analytics, and sentiment coverage.
+                    </p>
+                    <div className="pt-2">
+                      <Link href="/" className="px-6 py-3.5 rounded-xl font-bold inline-flex items-center gap-2 hover:scale-[1.02] transition-transform" style={{ backgroundColor: C.gold, color: C.bg }}>
+                        Browse & Bookmark Funds →
+                      </Link>
+                    </div>
+                  </div>
                 </div>
-                <h3 className="text-xl font-bold mb-2">No Saved Funds</h3>
-                <p className="text-sm max-w-md mx-auto mb-6" style={{ color: C.muted }}>
-                  Track international mutual funds easily! Tap the golden heart icon on any fund card on the home page to start seeing detailed daily analytics.
-                </p>
-                <Link href="/" className="px-6 py-3 rounded-xl font-bold inline-block" style={{ backgroundColor: C.gold, color: C.bg }}>
-                  Browse All Funds
-                </Link>
+
+                {/* Pipeline Steps Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {[
+                    {
+                      num: '01',
+                      title: 'Outbound Selection',
+                      desc: 'Bookmark fund cards to construct your personalized global tracking list.'
+                    },
+                    {
+                      num: '02',
+                      title: 'Telemetry Tracking',
+                      desc: 'Automatic asset valuation, underlying currency changes, and global NAV drift computed daily.'
+                    },
+                    {
+                      num: '03',
+                      title: 'Private Reports',
+                      desc: 'Receive executive-level summaries containing market momentum and geographical asset coverage.'
+                    }
+                  ].map(s => (
+                    <div key={s.num} className="p-6 rounded-2xl border flex flex-col justify-between" style={{ background: C.card, borderColor: C.border }}>
+                      <div>
+                        <div className="text-sm font-bold font-mono tracking-widest mb-4" style={{ color: C.gold }}>{s.num} / PIPELINE</div>
+                        <h4 className="text-lg font-bold mb-2" style={{ color: C.text }}>{s.title}</h4>
+                        <p className="text-xs leading-relaxed" style={{ color: C.muted }}>{s.desc}</p>
+                      </div>
+                      <div className="mt-6 pt-4 border-t" style={{ borderColor: '#1A2D4A' }}>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-green-400 flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-green-400"></span>
+                          SYSTEM READY
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : (
               <>

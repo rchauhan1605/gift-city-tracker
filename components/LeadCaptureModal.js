@@ -320,7 +320,7 @@ export default function LeadCaptureModal() {
         }}
         onClick={() => window.dispatchEvent(new CustomEvent('open-sidebar'))}
       >
-        Welcome back, {user?.name?.split(' ')[0]} 👋
+        Welcome back, {user?.name?.split(' ')[0]}
         <style>{`
           @keyframes gcfPillFade {
             0%   { opacity: 0; transform: translateY(-12px); }
@@ -369,10 +369,8 @@ export default function LeadCaptureModal() {
       `}</style>
 
       <div id="gcf-modal-box" style={S.modal}>
-        {/* ✕ close - hide for new users during the 40s registration period */}
-        {!(mode === 'new' && step === 'details') && (
-          <button style={S.closeBtn} onClick={dismiss} aria-label="Close">×</button>
-        )}
+        {/* ✕ close - always show close button for high-trust voluntary engagement */}
+        <button style={S.closeBtn} onClick={dismiss} aria-label="Close">×</button>
 
         {/* ── DETAILS STEP ── */}
         {step === 'details' && (
@@ -421,9 +419,9 @@ export default function LeadCaptureModal() {
               {/* benefit pills — new users only */}
               {mode === 'new' && (
                 <div style={S.pill}>
-                  <span style={S.pillItem}>📊 NAV Alerts</span>
-                  <span style={S.pillItem}>🆕 New Fund Alerts</span>
-                  <span style={S.pillItem}>💡 Expert Tips</span>
+                  <span style={S.pillItem}>● NAV Alerts</span>
+                  <span style={S.pillItem}>● Allocation Updates</span>
+                  <span style={S.pillItem}>● Regulatory Insights</span>
                 </div>
               )}
 
@@ -432,9 +430,18 @@ export default function LeadCaptureModal() {
               </button>
             </form>
 
-            <p style={{ fontSize: '11px', color: C.dim, textAlign: 'center', marginTop: '14px' }}>
+            <p style={{ fontSize: '11px', color: C.dim, textAlign: 'center', marginTop: '14px', marginBottom: '8px' }}>
               Free. No spam. Unsubscribe anytime.
             </p>
+            <div style={{ textAlign: 'center', marginTop: '12px' }}>
+              <button
+                type="button"
+                onClick={dismiss}
+                style={{ background: 'none', border: 'none', color: C.gold, fontSize: '13px', cursor: 'pointer', textDecoration: 'underline' }}
+              >
+                Explore funds first
+              </button>
+            </div>
           </div>
         )}
 
@@ -518,12 +525,12 @@ export default function LeadCaptureModal() {
             </div>
 
             <h2 style={S.title} className="gcf-modal-title">You're all set, {user?.name?.split(' ')[0] || 'there'}!</h2>
-            <p style={S.sub} className="gcf-modal-sub">Tap ♡ on any fund card to save it to your watchlist.</p>
+            <p style={S.sub} className="gcf-modal-sub">Bookmark any fund card using the heart icon to save it to your private portfolio.</p>
 
             {/* bouncing arrow hint */}
             <div style={{ marginBottom: '24px', animation: 'gcfBounce 1.8s ease-in-out infinite' }}>
               <p style={{ color: C.gold, fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
-                Fund cards are just below ↓
+                Fund cards are located below
               </p>
             </div>
 
@@ -532,7 +539,7 @@ export default function LeadCaptureModal() {
               target="_blank" rel="noopener noreferrer"
               style={{ ...S.btn, textDecoration: 'none', display: 'flex' }}
             >
-              📞 Book Free Consultation
+              Schedule Advisory Consultation
             </a>
 
             <p style={{ fontSize: '11px', color: C.dim, marginTop: '16px' }}>

@@ -92,10 +92,10 @@ export default function Header() {
           ) : (
             <button 
               onClick={showLogin}
-              className="text-sm font-medium transition-colors py-2 px-3 focus:outline-none focus:ring-2 focus:ring-gold rounded"
-              style={{ color: '#8A9BBB' }}
+              className="text-sm font-medium transition-colors py-2 px-3.5 focus:outline-none focus:ring-2 focus:ring-gold rounded-lg border"
+              style={{ color: '#8A9BBB', borderColor: '#1A2D4A', background: 'rgba(26,45,74,0.2)' }}
             >
-              Sign In
+              Investor Portal
             </button>
           )}
 

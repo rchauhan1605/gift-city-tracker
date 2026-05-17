@@ -52,8 +52,8 @@ const GLOSSARY_TERMS = [
     term: 'LRS (Liberalised Remittance Scheme)',
     shortTerm: 'LRS',
     definition:
-      'RBI allows Indians to send up to ₹7 crore overseas per year. GIFT City funds do not use this limit.',
-    example: 'If you\'ve already sent ₹7 Cr abroad via LRS, you can still invest in GIFT City funds.',
+      'RBI allows resident Indian individuals to remit up to $250,000 USD overseas per financial year. GIFT City outbound funds permit allocation beyond this standard individual cap under optimized structures.',
+    example: 'If you have already exhausted your individual $250,000 LRS limit for the financial year, you can still access foreign markets tax-efficiently via GIFT City IFSC funds.',
   },
   {
     term: 'Expense Ratio',
@@ -181,11 +181,14 @@ export default function GlossaryPage() {
                   top: '50%',
                   transform: 'translateY(-50%)',
                   color: '#8A9BBB',
-                  fontSize: '18px',
                   pointerEvents: 'none',
+                  display: 'flex',
+                  alignItems: 'center',
                 }}
               >
-                🔍
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A9BBB" strokeWidth="2">
+                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
               </span>
               <input
                 id="glossary-search"
@@ -255,7 +258,11 @@ export default function GlossaryPage() {
               className="text-center py-16 rounded-xl border"
               style={{ background: '#122040', borderColor: '#1E3358', color: '#8A9BBB', fontSize: '17px' }}
             >
-              <div style={{ fontSize: '40px', marginBottom: '12px' }}>🔍</div>
+              <div className="w-12 h-12 rounded-full bg-[#0B1628] flex items-center justify-center mx-auto mb-4 border border-[#1E3358]">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8A9BBB" strokeWidth="2">
+                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+              </div>
               No terms match &ldquo;{search}&rdquo;. Try a shorter keyword.
             </div>
           ) : (

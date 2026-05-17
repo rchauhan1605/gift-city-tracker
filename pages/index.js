@@ -146,7 +146,7 @@ export default function Home({ allFunds: initialFunds }) {
     },
     {
       q: 'Are GIFT City funds better than direct LRS investments?',
-      a: 'GIFT City funds bypass the ₹7 crore LRS annual cap, making them ideal for HNIs. They also offer professional management and no need for a foreign brokerage account.'
+      a: 'Yes. GIFT City funds allow sophisticated resident individuals and HUFs to optimize global outbound allocations under IFSCA regulations without exhausting their standard $250,000 annual LRS limit. They also offer institutional management and seamless domestic onboarding.'
     },
     {
       q: 'How are GIFT City fund returns taxed?',
@@ -236,13 +236,17 @@ export default function Home({ allFunds: initialFunds }) {
             <div className="nfo-banner rounded-xl p-6 mb-8">
               <div className="flex items-center gap-4 flex-wrap">
                 <div className="flex items-center gap-3 flex-1 min-w-0">
-                  <span style={{ fontSize: '28px' }}>📢</span>
+                  <div className="w-10 h-10 rounded-full flex items-center justify-center bg-[#C5A059]/10 border" style={{ borderColor: 'rgba(197,160,89,0.3)', flexShrink: 0 }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C5A059" strokeWidth="2">
+                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/>
+                    </svg>
+                  </div>
                   <div>
                     <div className="font-semibold" style={{ color: '#E4C572', fontSize: '18px' }}>
-                      New Fund Offer — Invest Now
+                      New Fund Offer — Active Subscription
                     </div>
                     <div style={{ color: '#8A9BBB', fontSize: '16px' }}>
-                      {nfoFunds.map(f => f.shortName).join(' · ')} — Currently open for subscription
+                      {nfoFunds.map(f => f.shortName).join(' · ')} — Currently open for allocation
                     </div>
                   </div>
                 </div>
@@ -265,8 +269,11 @@ export default function Home({ allFunds: initialFunds }) {
             <section id="nfo-section" className="mb-10">
               <div className="flex items-center gap-3 mb-6">
                 <div className="gold-line"></div>
-                <h2 className="font-semibold" style={{ fontFamily: 'Cormorant Garamond', color: '#F0EDE6', fontSize: '28px' }}>
-                  🔥 New Fund Offers (NFO)
+                <h2 className="font-semibold flex items-center gap-2" style={{ fontFamily: 'Cormorant Garamond', color: '#F0EDE6', fontSize: '28px' }}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C5A059" strokeWidth="2">
+                    <polygon points="12 2 2 22 22 22"/>
+                  </svg>
+                  New Fund Offers (NFO)
                 </h2>
                 <span className="badge-nfo rounded-full" style={{ fontSize: '13px', padding: '4px 12px' }}>Act before closing date</span>
               </div>
@@ -289,7 +296,11 @@ export default function Home({ allFunds: initialFunds }) {
 
             {filteredFunds.length === 0 ? (
               <div className="text-center py-16" style={{ color: '#8A9BBB' }}>
-                <div style={{ fontSize: '48px' }} className="mb-4">🔍</div>
+                <div className="w-12 h-12 rounded-full bg-[#122040] flex items-center justify-center mx-auto mb-4 border border-[#1E3358]">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8A9BBB" strokeWidth="2">
+                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                  </svg>
+                </div>
                 <p style={{ fontSize: '18px' }}>No funds match your filters. Try adjusting your search.</p>
               </div>
             ) : (
@@ -314,12 +325,12 @@ export default function Home({ allFunds: initialFunds }) {
               </h2>
               <div className="grid md:grid-cols-2 gap-8">
                 <div>
-                  <p style={{ color: '#8A9BBB', fontSize: '17px' }}>
+                  <p style={{ color: '#8A9BBB', fontSize: '17px', lineHeight: 1.65 }}>
                     GIFT City (Gujarat International Finance Tec-City) is India&apos;s first International Financial Services Centre (IFSC).
                     Outbound funds are USD-denominated mutual funds that allow Indian investors to invest globally —
-                    without using the ₹7 crore LRS limit.
+                    without exhausting their individual $250,000 annual LRS limit.
                   </p>
-                  <p className="mt-4" style={{ color: '#8A9BBB', fontSize: '17px' }}>
+                  <p className="mt-4" style={{ color: '#8A9BBB', fontSize: '17px', lineHeight: 1.65 }}>
                     These funds are regulated by IFSCA and offer access to global markets including the US S&amp;P 500,
                     Nasdaq-100, global REITs, China, and other emerging markets.
                   </p>
@@ -328,7 +339,7 @@ export default function Home({ allFunds: initialFunds }) {
                   <h3 className="font-semibold mb-4" style={{ color: '#F0EDE6', fontSize: '20px' }}>Key Benefits</h3>
                   <ul className="space-y-3">
                     {[
-                      'No LRS limit — invest beyond ₹7 crore cap',
+                      'LRS Optimization — invest beyond the standard $250k cap',
                       'USD denominated — protect against rupee depreciation',
                       'Access US, China, Europe, and global markets',
                       'Minimum investment: ₹5 lakh (₹5,00,000)',
