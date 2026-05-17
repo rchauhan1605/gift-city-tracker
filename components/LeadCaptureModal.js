@@ -157,23 +157,33 @@ export default function LeadCaptureModal() {
       }
     }
 
-    // Guard 3: check if user dismissed within last 3 days
-    const dismissed = localStorage.getItem('gcf_lead_dismissed');
-    if (dismissed) {
-      const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
-      if (Date.now() - parseInt(dismissed, 10) < THREE_DAYS) {
-        console.log('Recently dismissed — skipping modal');
-        return;
-      }
-    }
+    // Guard 3: Listen for manual open requests (e.g. from wishlist heart)
+    const handleManualOpen = () => {
+      console.log('Manual open event received');
+      setShow(true);
+    };
+    window.addEventListener('gcf-open-modal', handleManualOpen);
 
-    // New visitor — show modal after 25 seconds
-    console.log('New user — 25s timer starting...');
+    // Default timer logic
     const t = setTimeout(() => {
-      console.log('Modal appearing for new user');
+      const dismissed = localStorage.getItem('gcf_lead_dismissed');
+      if (dismissed) {
+        const diff = Date.now() - parseInt(dismissed);
+        const days = diff / (1000 * 60 * 60 * 24);
+        if (days < 3) {
+          console.log('Dismissed recently — skipping modal');
+          return;
+        }
+      }
+
+      console.log('Modal appearing via 25s timer');
       setShow(true);
     }, 25000);
-    return () => clearTimeout(t);
+
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('gcf-open-modal', handleManualOpen);
+    };
 
   }, [router.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 

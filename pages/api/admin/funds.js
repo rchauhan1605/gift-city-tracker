@@ -122,13 +122,18 @@ export default async function handler(req, res) {
       'min_investment', 'current_nav', 'nav_date', 'nav_source', 'return_1y', 
       'return_3y', 'return_since_inception', 'inception_date', 'aum_usd', 
       'benchmark', 'fund_manager', 'description', 'highlights', 'risk_level', 
-      'nfo_opens', 'nfo_closes', 'is_active'
+      'nfo_opens', 'nfo_closes', 'is_active', 'subtype'
     ];
     
     const filteredUpdates = {};
     for (const key of validColumns) {
       if (key in updates) {
-        filteredUpdates[key] = updates[key];
+        let val = updates[key];
+        // Normalize empty numeric fields to null
+        if (['current_nav', 'aum_usd', 'min_investment', 'return_1y', 'return_3y', 'return_since_inception'].includes(key)) {
+          if (val === '' || val === undefined) val = null;
+        }
+        filteredUpdates[key] = val;
       }
     }
 

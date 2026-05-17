@@ -64,22 +64,16 @@ export default function FundCard({ fund, isSavedInitially = false }) {
 
   // Load wishlist state on mount from API
   useEffect(() => {
-    const checkSaved = async () => {
-      const user = getStoredUser()
-      if (!user) return
-
-      try {
-        const res = await fetch(`/api/wishlist/get?email=${user.email}`)
-        const data = await res.json()
-        if (res.ok && data.wishlist) {
-          const saved = data.wishlist.some(item => item.fund_id === fund.id)
-          setIsSaved(saved)
-        }
-      } catch (err) {
-        console.error('Failed to load wishlist state:', err)
-      }
-    }
-    checkSaved()
+    const user = getStoredUser()
+    if (!user) return
+    fetch(`/api/wishlist/get?email=${user.email}`)
+      .then(r => r.json())
+      .then(data => {
+        setIsSaved(data.wishlist?.some(
+          w => w.fund_id === fund.id
+        ) || false)
+      })
+      .catch(() => {})
   }, [fund.id])
 
   const toggleWishlist = async (e) => {
@@ -90,6 +84,8 @@ export default function FundCard({ fund, isSavedInitially = false }) {
     if (!user) {
       setShowPrompt(true)
       setTimeout(() => setShowPrompt(false), 3000)
+      // Trigger modal immediately for higher intent
+      window.dispatchEvent(new CustomEvent('gcf-open-modal'))
       return
     }
 

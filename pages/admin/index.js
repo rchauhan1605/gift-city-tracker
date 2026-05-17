@@ -128,12 +128,12 @@ const S = {
     fontSize: '11px',
     fontWeight: '600',
     backgroundColor:
-      status === 'OPEN' ? '#14532D' :
-        status === 'NFO' ? '#78350F' :
+      status === 'open' ? '#14532D' :
+        status === 'nfo' ? '#78350F' :
           '#1E3A5F',
     color:
-      status === 'OPEN' ? colors.green :
-        status === 'NFO' ? colors.amber :
+      status === 'open' ? colors.green :
+        status === 'nfo' ? colors.amber :
           colors.muted,
   }),
   sourceBadge: (source) => ({
@@ -291,8 +291,9 @@ function AddFundForm({ onAdded }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     slug: '', name: '', amc: '', isin: '',
-    status: 'OPEN', type: 'equity', risk_level: 'Moderate',
+    status: 'open', type: 'equity', subtype: '', risk_level: 'Moderate',
     currency: 'USD', min_investment: 500000,
+    current_nav: '', nav_date: new Date().toISOString().split('T')[0],
     description: '', benchmark: '', fund_manager: '',
   });
   const [saving, setSaving] = useState(false);
@@ -325,7 +326,7 @@ function AddFundForm({ onAdded }) {
       } else {
         setOpen(false);
         await triggerRevalidate(form.slug);
-        setForm({ slug: '', name: '', amc: '', isin: '', status: 'OPEN', type: 'equity', risk_level: 'Moderate', currency: 'USD', min_investment: 500000, description: '', benchmark: '', fund_manager: '' });
+        setForm({ slug: '', name: '', amc: '', isin: '', status: 'open', type: 'equity', subtype: '', risk_level: 'Moderate', currency: 'USD', min_investment: 500000, current_nav: '', nav_date: new Date().toISOString().split('T')[0], description: '', benchmark: '', fund_manager: '' });
         onAdded();
       }
     } catch {
@@ -368,9 +369,9 @@ function AddFundForm({ onAdded }) {
         <div>
           <label style={S.label}>Status</label>
           <select style={S.select} value={form.status} onChange={e => set('status', e.target.value)}>
-            <option value="OPEN">Open</option>
-            <option value="NFO">NFO</option>
-            <option value="CLOSED">Closed</option>
+            <option value="open">Open</option>
+            <option value="nfo">NFO</option>
+            <option value="closed">Closed</option>
           </select>
         </div>
         <div>
@@ -382,6 +383,26 @@ function AddFundForm({ onAdded }) {
             <option value="reit">REIT</option>
             <option value="fund_of_funds">Fund of Funds</option>
           </select>
+        </div>
+        <div>
+          <label style={S.label}>Subtype</label>
+          <input style={S.input} value={form.subtype} onChange={e => set('subtype', e.target.value)} placeholder="e.g. US Small Cap" />
+        </div>
+        <div>
+          <label style={S.label}>Currency</label>
+          <select style={S.select} value={form.currency} onChange={e => set('currency', e.target.value)}>
+            <option value="USD">USD</option>
+            <option value="EUR">EUR</option>
+            <option value="INR">INR</option>
+          </select>
+        </div>
+        <div>
+          <label style={S.label}>Initial NAV (USD)</label>
+          <input style={S.input} type="number" step="0.0001" value={form.current_nav} onChange={e => set('current_nav', e.target.value)} placeholder="e.g. 10.00" />
+        </div>
+        <div>
+          <label style={S.label}>NAV Date</label>
+          <input style={S.input} type="date" value={form.nav_date} onChange={e => set('nav_date', e.target.value)} />
         </div>
         <div>
           <label style={S.label}>Risk Level</label>
@@ -439,6 +460,8 @@ function EditFundForm({ fund, onSaved, onCancel }) {
     nfo_opens: fund.nfo_opens || '',
     nfo_closes: fund.nfo_closes || '',
     min_investment: fund.min_investment || 500000,
+    subtype: fund.subtype || '',
+    currency: fund.currency || 'USD',
   });
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -533,6 +556,18 @@ function EditFundForm({ fund, onSaved, onCancel }) {
         <div>
           <label style={S.label}>Min Investment (₹)</label>
           <input style={S.input} type="number" value={form.min_investment} onChange={e => set('min_investment', e.target.value)} />
+        </div>
+        <div>
+          <label style={S.label}>Subtype</label>
+          <input style={S.input} value={form.subtype} onChange={e => set('subtype', e.target.value)} />
+        </div>
+        <div>
+          <label style={S.label}>Currency</label>
+          <select style={S.select} value={form.currency} onChange={e => set('currency', e.target.value)}>
+            <option value="USD">USD</option>
+            <option value="EUR">EUR</option>
+            <option value="INR">INR</option>
+          </select>
         </div>
       </div>
 
@@ -639,6 +674,21 @@ function FundRow({ fund, onUpdate }) {
         >
           View →
         </a>
+        <button
+          onClick={async () => {
+            if (confirm(`Are you sure you want to deactivate ${fund.name}?`)) {
+              const res = await fetch('/api/admin/funds', {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: fund.id }),
+              });
+              if (res.ok) onUpdate();
+            }
+          }}
+          style={{ ...S.btnDanger, fontSize: '11px', padding: '6px 12px' }}
+        >
+          Delete
+        </button>
       </div>
 
       {showManualNav && (
