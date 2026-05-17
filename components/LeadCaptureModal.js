@@ -157,24 +157,24 @@ export default function LeadCaptureModal() {
     }
     
     if (!storedUser) {
-      // 1st time users: Show register pop-up after 15 seconds
-      console.log('STARTING 15 second register timer for new user...')
+      // 1st time users: Show register pop-up after 10 seconds
+      console.log('STARTING 10 second register timer for new user...')
       setMode('new')
       const timer = setTimeout(() => {
         console.log('TIMER FIRED: showing registration modal now')
         setShow(true)
-      }, 15000)
+      }, 10000)
       return () => clearTimeout(timer)
     } else {
-      // Registered users: Show log in pop-up after 30 seconds
-      console.log('STARTING 30 second login timer for registered user...')
+      // Registered users: Show log in pop-up after 20 seconds
+      console.log('STARTING 20 second login timer for registered user...')
       setMode('re-verify')
       setEmail(storedUser.email)
       setName(storedUser.name || '')
       const timer = setTimeout(() => {
         console.log('TIMER FIRED: showing login modal now')
         setShow(true)
-      }, 30000)
+      }, 20000)
       return () => clearTimeout(timer)
     }
   }, [router.pathname])
