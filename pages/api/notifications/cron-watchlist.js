@@ -18,19 +18,25 @@ export default async function handler(req, res) {
   const authHeader = req.headers['authorization'];
   const cronSecret = process.env.CRON_SECRET;
   
+  if (!cronSecret) {
+    console.warn('[OBSERVABILITY] CRON_SECRET is not configured in the environment. Blocking cron execution for safety.');
+    return res.status(500).json({ error: 'Server misconfiguration' });
+  }
+
   const isAuthorized = 
     authHeader === `Bearer ${cronSecret}` || 
     req.body?.secret === cronSecret || 
     req.query?.secret === cronSecret;
 
   if (!isAuthorized && process.env.NODE_ENV === 'production') {
+    console.warn('[OBSERVABILITY] Unauthorized cron invocation attempt blocked.');
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
   const supabase = getAdminClient();
 
   try {
-    console.log('=== WATCHLIST UPDATE CRON STARTED ===');
+    console.log('[OBSERVABILITY] === WATCHLIST UPDATE CRON STARTED ===');
 
     // 1. Fetch all active verified leads
     const { data: leads, error: leadsError } = await supabase
@@ -79,107 +85,115 @@ export default async function handler(req, res) {
 
     // 3. Process each lead's watchlist
     for (const lead of leads) {
-      const { data: watchlist, error: wishlistError } = await supabase
-        .from('wishlist')
-        .select('fund_id, fund_name')
-        .eq('lead_id', lead.id);
+      try {
+        const { data: watchlist, error: wishlistError } = await supabase
+          .from('wishlist')
+          .select('fund_id, fund_name')
+          .eq('lead_id', lead.id);
 
-      if (wishlistError) {
-        console.error(`Error loading wishlist for ${lead.email}:`, wishlistError);
-        continue;
-      }
+        if (wishlistError) {
+          console.error(`[OBSERVABILITY] Error loading wishlist for ${lead.email}:`, wishlistError);
+          continue;
+        }
 
-      if (!watchlist || watchlist.length === 0) {
-        // User has an empty watchlist. Skip them.
-        continue;
-      }
+        if (!watchlist || watchlist.length === 0) {
+          // User has an empty watchlist. Skip them.
+          continue;
+        }
 
-      processedCount++;
+        processedCount++;
 
-      // Compile user-specific NAV updates
-      const userUpdates = [];
-      for (const item of watchlist) {
-        const fundDetails = mappedFunds.find(f => f.slug === item.fund_id);
-        if (!fundDetails) continue;
+        // Compile user-specific NAV updates
+        const userUpdates = [];
+        for (const item of watchlist) {
+          const fundDetails = mappedFunds.find(f => f.slug === item.fund_id);
+          if (!fundDetails) continue;
 
-        userUpdates.push({
-          fund_id: item.fund_id,
-          fund_name: item.fund_name,
-          current_nav: fundDetails.currentNav,
-          prev_nav: fundDetails.prevNav,
-          change: fundDetails.navChange,
-          change_pct: fundDetails.navChangePct,
-          trend: fundDetails.trend
-        });
-      }
+          userUpdates.push({
+            fund_id: item.fund_id,
+            fund_name: item.fund_name,
+            current_nav: fundDetails.currentNav || 0,
+            prev_nav: fundDetails.prevNav || 0,
+            change: fundDetails.navChange || 0,
+            change_pct: isNaN(fundDetails.navChangePct) ? 0 : fundDetails.navChangePct,
+            trend: fundDetails.trend || []
+          });
+        }
 
-      // Compile personalized and validated articles using the shared Modular News Engine
-      const compiledArticles = await compilePersonalizedWatchlistNews(
-        watchlist, 
-        mappedFunds, 
-        lead.id, 
-        true // debugMode = true (detailed relevance diagnostics to server logs)
-      );
+        // Compile personalized and validated articles using the shared Modular News Engine
+        const compiledArticles = await compilePersonalizedWatchlistNews(
+          watchlist, 
+          mappedFunds, 
+          lead.id, 
+          false // debugMode = false (clean logs)
+        );
 
-      // 4. Save notification to Supabase
-      const title = `Watchlist Update: ${watchlist.length} Fund${watchlist.length > 1 ? 's' : ''} Performance & News`;
-      const payload = {
-        title,
-        updates: userUpdates,
-        articles: compiledArticles,
-        updated_at: new Date().toISOString()
-      };
-
-      const { error: insertError } = await supabase
-        .from('notifications')
-        .insert({
-          lead_id: lead.id,
-          type: 'watchlist_update',
+        // 4. Save notification to Supabase
+        const title = `Watchlist Update: ${watchlist.length} Fund${watchlist.length > 1 ? 's' : ''} Performance & News`;
+        const payload = {
           title,
-          message: JSON.stringify(payload),
-          is_read: false,
-          created_at: new Date().toISOString()
-        });
+          updates: userUpdates,
+          articles: compiledArticles || [],
+          updated_at: new Date().toISOString()
+        };
 
-      if (insertError) {
-        console.error(`Failed to insert notification for ${lead.email}:`, insertError);
-        continue;
-      }
-
-      notificationsInserted++;
-
-      // 5. Send highly polished responsive HTML email via Resend
-      const apiKey = process.env.RESEND_API_KEY;
-      if (apiKey) {
-        const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-        const fromName  = process.env.RESEND_FROM_NAME  || 'GIFT City Fund Tracker';
-        const userName  = lead.display_name || lead.name || 'Investor';
-
-        try {
-          const emailHtml = buildWatchlistEmailHtml(userName, userUpdates, compiledArticles);
-          const emailRes = await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: { 
-              'Authorization': `Bearer ${apiKey}`, 
-              'Content-Type': 'application/json' 
-            },
-            body: JSON.stringify({
-              from: `${fromName} <${fromEmail}>`,
-              to: [lead.email],
-              subject: `📊 GIFT City: Daily Portfolio & News Alert`,
-              html: emailHtml,
-            }),
+        const { error: insertError } = await supabase
+          .from('notifications')
+          .insert({
+            lead_id: lead.id,
+            type: 'watchlist_update',
+            title,
+            message: JSON.stringify(payload),
+            is_read: false,
+            created_at: new Date().toISOString()
           });
 
-          if (emailRes.ok) {
-            emailsSent++;
-          } else {
-            const errBody = await emailRes.text();
-            console.error(`Resend email delivery failed for ${lead.email}:`, errBody);
-          }
-        } catch (e) {
-          console.error(`Failed to dispatch email to ${lead.email}:`, e);
+        if (insertError) {
+          console.error(`[OBSERVABILITY] Failed to insert notification for ${lead.email}:`, insertError);
+          continue;
         }
+
+        notificationsInserted++;
+
+        // 5. Send highly polished responsive HTML email via Resend
+        const apiKey = process.env.RESEND_API_KEY;
+        if (!apiKey) {
+          console.warn(`[OBSERVABILITY] Missing RESEND_API_KEY. Skipping email for ${lead.email}.`);
+        } else {
+          const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
+          const fromName  = process.env.RESEND_FROM_NAME  || 'GIFT City Fund Tracker';
+          const userName  = lead.display_name || lead.name || 'Investor';
+
+          try {
+            const emailHtml = buildWatchlistEmailHtml(userName, userUpdates, compiledArticles || []);
+            const emailRes = await fetch('https://api.resend.com/emails', {
+              method: 'POST',
+              headers: { 
+                'Authorization': `Bearer ${apiKey}`, 
+                'Content-Type': 'application/json' 
+              },
+              body: JSON.stringify({
+                from: `${fromName} <${fromEmail}>`,
+                to: [lead.email],
+                subject: `📊 GIFT City: Daily Portfolio & News Alert`,
+                html: emailHtml,
+              }),
+            });
+
+            if (emailRes.ok) {
+              emailsSent++;
+            } else {
+              const errBody = await emailRes.text();
+              console.error(`[OBSERVABILITY] Resend email delivery failed for ${lead.email}:`, errBody);
+            }
+          } catch (e) {
+            console.error(`[OBSERVABILITY] Failed to dispatch email to ${lead.email}:`, e);
+          }
+        }
+      } catch (err) {
+        console.error(`[OBSERVABILITY] Hard failure processing cron for ${lead.email}:`, err);
+        // Continue processing remaining leads even if one crashes
+        continue;
       }
     }
 
@@ -191,17 +205,17 @@ export default async function handler(req, res) {
       timestamp: new Date().toISOString()
     };
 
-    console.log('=== WATCHLIST UPDATE CRON COMPLETED ===', JSON.stringify(summary));
+    console.log(`[OBSERVABILITY] === WATCHLIST UPDATE CRON COMPLETED === | Leads Processed: ${processedCount} | DB Notifications: ${notificationsInserted} | Emails Sent: ${emailsSent}`);
     return res.status(200).json(summary);
 
   } catch (error) {
-    console.error('Watchlist cron fatal error:', error);
+    console.error('[OBSERVABILITY] Watchlist cron fatal error:', error);
     return res.status(500).json({ error: 'Watchlist cron failed', details: error.message });
   }
 }
 
 // Build premium responsive HTML email
-function buildWatchlistEmailHtml(name, updates, articles) {
+function buildWatchlistEmailHtml(name, updates = [], articles = []) {
   const updateRows = updates.map(up => {
     const isUp = up.change >= 0;
     const color = isUp ? '#4ADE80' : '#F87171';

@@ -22,6 +22,11 @@ export default async function handler(req, res) {
   const authHeader = req.headers['authorization'];
   const cronSecret = process.env.CRON_SECRET;
 
+  if (!cronSecret) {
+    console.warn('[OBSERVABILITY] CRON_SECRET is not configured in the environment. Blocking nav-fetch execution for safety.');
+    return res.status(500).json({ error: 'Server misconfiguration' });
+  }
+
   // Vercel cron sends "Bearer <CRON_SECRET>" in Authorization header
   const isVercelCron = authHeader === `Bearer ${cronSecret}`;
   // Admin dashboard sends the secret directly
@@ -30,6 +35,7 @@ export default async function handler(req, res) {
   const hasSession = !!getAdminSession(req);
 
   if (!isVercelCron && !isAdminTrigger && !hasSession && process.env.NODE_ENV === 'production') {
+    console.warn('[OBSERVABILITY] Unauthorized nav-fetch invocation attempt blocked.');
     return res.status(401).json({ error: 'Unauthorized' });
   }
 

@@ -47,17 +47,19 @@ export default async function handler(req, res) {
       if (isFresh) {
         try {
           const parsedInsights = JSON.parse(latestCache.message);
+          console.log(`[OBSERVABILITY] AI Insight CACHE HIT for user: ${email}`);
           return res.status(200).json({
             insights: parsedInsights,
             cached: true,
             cachedAt: latestCache.created_at
           });
         } catch (parseErr) {
-          console.warn('Stale or malformed insights cache payload, recalculating...', parseErr);
+          console.warn(`[OBSERVABILITY] Stale or malformed insights cache payload for ${email}, recalculating...`, parseErr);
         }
       }
     }
 
+    console.log(`[OBSERVABILITY] AI Insight CACHE MISS for user: ${email}. Regenerating telemetry...`);
     // 3. Recalculation Phase: Fetch wishlist, active funds, and news feed
     const { data: wishlist, error: wishlistError } = await supabase
       .from('wishlist')
@@ -121,7 +123,7 @@ export default async function handler(req, res) {
       });
 
     if (insertError) {
-      console.error('Failed to cache AI Insights in database, returning raw payload instead.', insertError);
+      console.error(`[OBSERVABILITY] Failed to cache AI Insights in database for ${email}, returning raw payload instead.`, insertError);
     }
 
     return res.status(200).json({

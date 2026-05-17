@@ -39,15 +39,25 @@ export default function WatchlistDashboard() {
   const fetchData = async (email) => {
     setLoading(true);
     try {
-      // 1. Fetch Watchlist
-      const wRes = await fetch(`/api/wishlist/get?email=${email}`);
-      const wData = await wRes.json();
-      if (wRes.ok) setWishlist(wData.wishlist || []);
+      const viewed = localStorage.getItem('gct_viewed_funds') || '';
 
-      // 2. Fetch Notifications
-      const nRes = await fetch(`/api/notifications/get?email=${email}`);
-      const nData = await nRes.json();
+      // Execute all independent API fetches concurrently to eliminate the sequential waterfall
+      const [wRes, nRes, newsRes, iRes] = await Promise.all([
+        fetch(`/api/wishlist/get?email=${email}`),
+        fetch(`/api/notifications/get?email=${email}`),
+        fetch(`/api/notifications/news-feed?email=${email}`),
+        fetch(`/api/insights/get?email=${email}&viewed=${viewed}`)
+      ]);
+
+      // 1. Process Watchlist
+      if (wRes.ok) {
+        const wData = await wRes.json();
+        setWishlist(wData.wishlist || []);
+      }
+
+      // 2. Process Notifications (Daily Updates)
       if (nRes.ok) {
+        const nData = await nRes.json();
         const watchlistUpdates = (nData.notifications || []).filter(n => n.type === 'watchlist_update');
         setNotifications(watchlistUpdates);
         if (watchlistUpdates.length > 0) {
@@ -55,16 +65,17 @@ export default function WatchlistDashboard() {
         }
       }
 
-      // 3. Fetch Real-time News Feed
-      const newsRes = await fetch(`/api/notifications/news-feed?email=${email}`);
-      const newsData = await newsRes.json();
-      if (newsRes.ok) setNews(newsData.articles || []);
+      // 3. Process Live News Feed
+      if (newsRes.ok) {
+        const newsData = await newsRes.json();
+        setNews(newsData.articles || []);
+      }
 
-      // 4. Fetch AI Insights & Telemetry
-      const viewed = localStorage.getItem('gct_viewed_funds') || '';
-      const iRes = await fetch(`/api/insights/get?email=${email}&viewed=${viewed}`);
-      const iData = await iRes.json();
-      if (iRes.ok && iData.insights) setInsights(iData.insights);
+      // 4. Process AI Insights
+      if (iRes.ok) {
+        const iData = await iRes.json();
+        if (iData.insights) setInsights(iData.insights);
+      }
 
     } catch (err) {
       console.error('Watchlist dashboard fetch error:', err);
@@ -351,7 +362,23 @@ export default function WatchlistDashboard() {
                                 <Link href={`/fund/${item.fund_id}`} className="font-bold text-sm sm:text-base hover:text-gold transition-colors" style={{ color: C.text }}>
                                   {item.fund_name}
                                 </Link>
-                                <span className="text-xs mt-0.5" style={{ color: C.dim }}>{fund.amc || 'Mutual Fund'} • ISIN: {fund.isin || '—'}</span>
+                                <div className="flex flex-wrap items-center gap-2 mt-1">
+                                  <span className="text-xs" style={{ color: C.dim }}>{fund.amc || 'Mutual Fund'} • ISIN: {fund.isin || '—'}</span>
+                                  {(() => {
+                                    const fundIntel = insights?.fundInsights?.find(f => f.fundId === item.fund_id);
+                                    if (!fundIntel) return null;
+                                    return (
+                                      <>
+                                        {fundIntel.momentum?.status && (
+                                          <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" style={{ background: 'rgba(201, 168, 76, 0.1)', color: C.gold }}>{fundIntel.momentum.status}</span>
+                                        )}
+                                        {fundIntel.volatility?.level && (
+                                          <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" style={{ background: 'rgba(138, 155, 187, 0.1)', color: C.dim }}>{fundIntel.volatility.level} Risk</span>
+                                        )}
+                                      </>
+                                    );
+                                  })()}
+                                </div>
                               </div>
                             </td>
                             <td className="px-6 py-5 text-right whitespace-nowrap">
@@ -404,7 +431,23 @@ export default function WatchlistDashboard() {
                             <Link href={`/fund/${item.fund_id}`} className="font-bold text-base hover:text-gold transition-colors" style={{ color: C.text }}>
                               {item.fund_name}
                             </Link>
-                            <span className="text-xs mt-0.5" style={{ color: C.dim }}>{fund.amc || 'Mutual Fund'}</span>
+                            <div className="flex flex-wrap items-center gap-2 mt-1">
+                              <span className="text-xs" style={{ color: C.dim }}>{fund.amc || 'Mutual Fund'}</span>
+                              {(() => {
+                                const fundIntel = insights?.fundInsights?.find(f => f.fundId === item.fund_id);
+                                if (!fundIntel) return null;
+                                return (
+                                  <>
+                                    {fundIntel.momentum?.status && (
+                                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" style={{ background: 'rgba(201, 168, 76, 0.1)', color: C.gold }}>{fundIntel.momentum.status}</span>
+                                    )}
+                                    {fundIntel.volatility?.level && (
+                                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" style={{ background: 'rgba(138, 155, 187, 0.1)', color: C.dim }}>{fundIntel.volatility.level} Risk</span>
+                                    )}
+                                  </>
+                                );
+                              })()}
+                            </div>
                           </div>
                           <button 
                             onClick={() => toggleWishlist(item.fund_id, item.fund_name)}
@@ -467,79 +510,39 @@ export default function WatchlistDashboard() {
                 <p style={{ color: C.dim, fontSize: '13px', marginTop: '4px' }}>Updates are generated 4 times daily (9AM, 2PM, 5PM, 9PM) once you track funds.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                
-                {/* Notification List Feed */}
-                <div className="lg:col-span-1 space-y-4 max-h-[70vh] overflow-y-auto pr-2">
-                  {notifications.map(n => {
-                    const isSelected = expandedUpdate === n.id;
-                    const dateObj = new Date(n.created_at);
-                    const formattedTime = dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-                    const formattedDate = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-                    
-                    return (
-                      <div
-                        key={n.id}
-                        onClick={() => setExpandedUpdate(n.id)}
-                        className={`p-4 rounded-xl border cursor-pointer transition-all ${isSelected ? 'border-gold bg-[#12243d]/30' : 'border-border bg-card hover:border-gold/20'}`}
-                        style={{ 
-                          backgroundColor: isSelected ? 'rgba(197, 160, 89, 0.05)' : C.card,
-                          borderColor: isSelected ? C.gold : C.border
-                        }}
-                      >
-                        <div className="flex justify-between items-start gap-2">
-                          <span className="text-[10px] uppercase font-bold tracking-wider" style={{ color: C.gold }}>
-                            {formattedDate} • {formattedTime}
-                          </span>
-                          {!n.is_read && (
-                            <span className="w-2 h-2 rounded-full bg-red mt-1 shrink-0 animate-pulse"></span>
-                          )}
-                        </div>
-                        <h4 className="font-bold text-sm sm:text-base mt-2 line-clamp-2 leading-snug" style={{ color: C.text }}>
-                          {n.title}
-                        </h4>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Expanded Report Detailed View */}
-                <div className="lg:col-span-2 space-y-6">
-                  {(() => {
-                    const activeReport = notifications.find(n => n.id === expandedUpdate);
-                    if (!activeReport) {
-                      return (
-                        <div className="h-full flex items-center justify-center p-10 border rounded-2xl" style={{ borderColor: C.border, background: C.card }}>
-                          <p style={{ color: C.muted }}>Select an update report on the left to expand details.</p>
-                        </div>
-                      );
-                    }
-
-                    const payload = activeReport.message;
-                    if (!payload || typeof payload !== 'object') return null;
-
-                    return (
-                      <div className="p-6 sm:p-8 rounded-2xl border space-y-8" style={{ background: C.card, borderColor: C.border }}>
-                        
-                        {/* Report Header */}
+              <div className="space-y-8 max-h-[80vh] overflow-y-auto pr-2">
+                {notifications.map(n => {
+                  const dateObj = new Date(n.created_at);
+                  const formattedTime = dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+                  const formattedDate = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                  const payload = n.message || {};
+                  
+                  return (
+                    <div key={n.id} className="p-6 sm:p-8 rounded-2xl border space-y-6" style={{ background: C.card, borderColor: C.border }}>
+                      
+                      {/* Report Header */}
+                      <div className="flex justify-between items-start gap-4">
                         <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: C.gold }}>
-                              Watchlist Report Detailed Breakdown
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded" style={{ color: C.gold, background: 'rgba(197, 160, 89, 0.1)' }}>
+                              Daily Report
                             </span>
+                            {!n.is_read && <span className="w-2 h-2 rounded-full bg-red animate-pulse"></span>}
                           </div>
-                          <h3 className="text-xl sm:text-2xl font-bold mt-1" style={{ color: C.text }}>
-                            {payload.title}
+                          <h3 className="text-lg sm:text-xl font-bold" style={{ color: C.text }}>
+                            {payload.title || n.title}
                           </h3>
-                          <span className="text-xs mt-1 block" style={{ color: C.dim }}>
-                            Generated on: {new Date(activeReport.created_at).toLocaleString()}
-                          </span>
                         </div>
+                        <span className="text-[10px] sm:text-xs font-bold uppercase text-right tracking-wider shrink-0" style={{ color: C.dim }}>
+                          {formattedDate} • {formattedTime}
+                        </span>
+                      </div>
 
-                        {/* NAV Performance Cards */}
+                      {/* Partial-safe NAV Performance Cards */}
+                      {payload.updates && payload.updates.length > 0 && (
                         <div className="space-y-4">
-                          <h4 className="text-xs font-bold uppercase tracking-widest border-b pb-2" style={{ color: C.muted, borderColor: C.border }}>
-                            Watchlist Fund Analytics
+                          <h4 className="text-[11px] font-bold uppercase tracking-widest border-b pb-2" style={{ color: C.muted, borderColor: C.border }}>
+                            Watchlist Analytics
                           </h4>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             {payload.updates.map((up, idx) => {
@@ -549,16 +552,16 @@ export default function WatchlistDashboard() {
                                   <div className="flex justify-between items-start">
                                     <span className="font-bold text-sm line-clamp-1 max-w-[70%]" style={{ color: C.text }}>{up.fund_name}</span>
                                     <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded" style={{ backgroundColor: isUp ? 'rgba(74, 222, 128, 0.1)' : 'rgba(248, 113, 113, 0.1)', color: isUp ? C.green : C.red }}>
-                                      {isUp ? '+' : ''}{up.change_pct.toFixed(2)}%
+                                      {isUp ? '+' : ''}{up.change_pct?.toFixed(2)}%
                                     </span>
                                   </div>
                                   <div className="flex justify-between items-end mt-4">
                                     <div>
                                       <span className="text-[10px] block" style={{ color: C.muted }}>CURRENT NAV</span>
-                                      <span className="font-mono font-bold text-lg">${up.current_nav.toFixed(2)}</span>
+                                      <span className="font-mono font-bold text-lg">${up.current_nav?.toFixed(2)}</span>
                                     </div>
                                     <div className="shrink-0">
-                                      {renderSparkline(up.trend)}
+                                      {renderSparkline(up.trend || [])}
                                     </div>
                                   </div>
                                 </div>
@@ -566,19 +569,29 @@ export default function WatchlistDashboard() {
                             })}
                           </div>
                         </div>
+                      )}
 
-                        {/* News Stream */}
+                      {/* Partial-safe News Stream */}
+                      {payload.articles && payload.articles.length > 0 && (
                         <div className="space-y-4">
-                          <h4 className="text-xs font-bold uppercase tracking-widest border-b pb-2" style={{ color: C.muted, borderColor: C.border }}>
+                          <h4 className="text-[11px] font-bold uppercase tracking-widest border-b pb-2" style={{ color: C.muted, borderColor: C.border }}>
                             Curated Intelligence News Feed
                           </h4>
-                          <div className="space-y-4">
+                          <div className="space-y-3">
                             {payload.articles.map((art, idx) => (
                               <div key={idx} className="p-4 rounded-xl border hover:border-gold/20 transition-all" style={{ background: '#091325', borderColor: C.border }}>
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: C.gold }}>
                                     {art.source} • {art.published_at}
                                   </span>
+                                  {art.sentiment && (
+                                    <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded" style={{ 
+                                      color: art.sentiment === 'positive' ? C.green : art.sentiment === 'negative' ? C.red : C.text, 
+                                      background: art.sentiment === 'positive' ? 'rgba(74, 222, 128, 0.1)' : art.sentiment === 'negative' ? 'rgba(248, 113, 113, 0.1)' : 'rgba(240, 237, 230, 0.1)'
+                                    }}>
+                                      {art.sentiment === 'positive' ? 'Positive' : art.sentiment === 'negative' ? 'Cautious' : 'Neutral'}
+                                    </span>
+                                  )}
                                 </div>
                                 <h5 className="font-bold text-sm mt-1.5 leading-snug" style={{ color: C.text }}>{art.title}</h5>
                                 <p className="text-xs mt-1 leading-relaxed" style={{ color: C.muted }}>{art.summary}</p>
@@ -595,28 +608,10 @@ export default function WatchlistDashboard() {
                             ))}
                           </div>
                         </div>
-
-                        {/* Consultation Mini-Banner */}
-                        <div className="p-6 rounded-xl text-center border" style={{ background: 'linear-gradient(135deg, #1A2D4A 0%, #091325 100%)', borderColor: C.border }}>
-                          <h5 className="font-bold mb-2 text-sm sm:text-base">Speak with an International Investment Advisor</h5>
-                          <p className="text-xs max-w-md mx-auto mb-4" style={{ color: C.muted }}>
-                            Get direct professional reviews on these update trends. Secure a completely free portfolio strategy session.
-                          </p>
-                          <a 
-                            href="https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment"
-                            target="_blank" rel="noopener noreferrer"
-                            className="inline-block px-6 py-2 rounded-lg font-bold text-xs transition-transform hover:scale-[1.02]"
-                            style={{ backgroundColor: C.gold, color: C.bg }}
-                          >
-                            Book Call Now
-                          </a>
-                        </div>
-
-                      </div>
-                    );
-                  })()}
-                </div>
-
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -692,7 +687,7 @@ export default function WatchlistDashboard() {
                 <h2 className="text-xl font-bold">Executive AI Summary</h2>
               </div>
               
-              {(!insights || (!insights.keyTakeaways && !insights.diversification)) ? (
+              {(!insights || (!insights.keyTakeaways?.length && !insights.diversification && !insights.sentiment)) ? (
                 <p style={{ color: C.muted }} className="text-sm">Processing telemetry... Add funds to your watchlist to generate insights.</p>
               ) : (
                 <div className="space-y-4">
@@ -706,74 +701,83 @@ export default function WatchlistDashboard() {
               )}
             </div>
 
-            {insights && insights.diversification && (
+            {insights && (insights.diversification || insights.sentiment || insights.fundInsights?.length > 0) && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
                 {/* Diversification Engine */}
-                <div className="p-6 rounded-2xl border flex flex-col" style={{ background: C.card, borderColor: C.border }}>
-                  <h3 className="text-sm font-bold uppercase tracking-widest mb-4" style={{ color: C.muted }}>Portfolio Diversification</h3>
-                  <div className="flex items-baseline gap-2 mb-4">
-                    <span className="text-3xl font-extrabold" style={{ color: insights.diversification.score > 60 ? C.green : insights.diversification.score > 30 ? C.gold : C.red }}>
-                      {insights.diversification.level}
-                    </span>
-                  </div>
-                  <p className="text-sm leading-relaxed mb-6" style={{ color: C.text }}>{insights.diversification.summary}</p>
-                  
-                  <div className="space-y-3 mt-auto">
-                    {insights.diversification.recommendations.map((rec, idx) => (
-                      <div key={idx} className="p-3 rounded-lg border text-xs leading-relaxed" style={{ background: '#091325', borderColor: C.border, color: C.muted }}>
-                        {rec}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Sentiment & Telemetry */}
-                <div className="space-y-6 flex flex-col">
-                  {/* Aggregated Sentiment */}
-                  <div className="p-6 rounded-2xl border" style={{ background: C.card, borderColor: C.border }}>
-                    <h3 className="text-sm font-bold uppercase tracking-widest mb-4" style={{ color: C.muted }}>Aggregated News Sentiment</h3>
-                    <div className="flex justify-between items-center mb-4">
-                      <span className="text-2xl font-extrabold" style={{ color: insights.sentiment.level === 'Positive' ? C.green : insights.sentiment.level === 'Cautious' ? C.red : C.text }}>
-                        {insights.sentiment.level}
+                {insights.diversification && (
+                  <div className="p-6 rounded-2xl border flex flex-col" style={{ background: C.card, borderColor: C.border }}>
+                    <h3 className="text-sm font-bold uppercase tracking-widest mb-4" style={{ color: C.muted }}>Portfolio Diversification</h3>
+                    <div className="flex items-baseline gap-2 mb-4">
+                      <span className="text-3xl font-extrabold" style={{ color: insights.diversification.score > 60 ? C.green : insights.diversification.score > 30 ? C.gold : C.red }}>
+                        {insights.diversification.level}
                       </span>
-                      <div className="flex gap-2 text-xs font-bold font-mono">
-                        <span className="px-2 py-1 rounded" style={{ background: 'rgba(74, 222, 128, 0.1)', color: C.green }}>+{insights.sentiment.positiveCount}</span>
-                        <span className="px-2 py-1 rounded" style={{ background: 'rgba(248, 113, 113, 0.1)', color: C.red }}>-{insights.sentiment.negativeCount}</span>
-                      </div>
                     </div>
-                    <p className="text-sm leading-relaxed" style={{ color: C.muted }}>{insights.sentiment.summary}</p>
-                  </div>
-
-                  {/* Fund-Level Volatility */}
-                  <div className="p-6 rounded-2xl border flex-grow" style={{ background: C.card, borderColor: C.border }}>
-                    <h3 className="text-sm font-bold uppercase tracking-widest mb-4" style={{ color: C.muted }}>Fund Telemetry</h3>
-                    <div className="space-y-4 max-h-[300px] overflow-y-auto pr-2">
-                      {(insights.fundInsights || []).map((fund, idx) => (
-                        <div key={idx} className="p-3 border rounded-xl" style={{ borderColor: C.border, background: '#091325' }}>
-                          <div className="flex justify-between items-start mb-2">
-                            <span className="text-sm font-bold" style={{ color: C.text }}>{fund.fundName}</span>
-                          </div>
-                          <div className="grid grid-cols-2 gap-2 text-xs">
-                            <div>
-                              <span style={{ color: C.dim }} className="block mb-1">Momentum</span>
-                              <span style={{ color: fund.momentum.status === 'Bullish' ? C.green : fund.momentum.status === 'Bearish' ? C.red : C.muted }}>
-                                {fund.momentum.status} ({fund.momentum.changePct > 0 ? '+' : ''}{fund.momentum.changePct.toFixed(1)}%)
-                              </span>
-                            </div>
-                            <div>
-                              <span style={{ color: C.dim }} className="block mb-1">Volatility</span>
-                              <span style={{ color: fund.volatility.level === 'Low' ? C.green : fund.volatility.level === 'High' ? C.red : C.muted }}>
-                                {fund.volatility.level} Risk
-                              </span>
-                            </div>
-                          </div>
+                    <p className="text-sm leading-relaxed mb-6" style={{ color: C.text }}>{insights.diversification.summary}</p>
+                    
+                    <div className="space-y-3 mt-auto">
+                      {(insights.diversification.recommendations || []).map((rec, idx) => (
+                        <div key={idx} className="p-3 rounded-lg border text-xs leading-relaxed" style={{ background: '#091325', borderColor: C.border, color: C.muted }}>
+                          {rec}
                         </div>
                       ))}
                     </div>
                   </div>
+                )}
+
+                {/* Sentiment & Telemetry */}
+                <div className="space-y-6 flex flex-col">
+                  {/* Aggregated Sentiment */}
+                  {insights.sentiment && (
+                    <div className="p-6 rounded-2xl border" style={{ background: C.card, borderColor: C.border }}>
+                      <h3 className="text-sm font-bold uppercase tracking-widest mb-4" style={{ color: C.muted }}>Aggregated News Sentiment</h3>
+                      <div className="flex justify-between items-center mb-4">
+                        <span className="text-2xl font-extrabold" style={{ color: insights.sentiment.level === 'Positive' ? C.green : insights.sentiment.level === 'Cautious' ? C.red : C.text }}>
+                          {insights.sentiment.level}
+                        </span>
+                        <div className="flex gap-2 text-xs font-bold font-mono">
+                          <span className="px-2 py-1 rounded" style={{ background: 'rgba(74, 222, 128, 0.1)', color: C.green }}>+{insights.sentiment.positiveCount || 0}</span>
+                          <span className="px-2 py-1 rounded" style={{ background: 'rgba(248, 113, 113, 0.1)', color: C.red }}>-{insights.sentiment.negativeCount || 0}</span>
+                        </div>
+                      </div>
+                      <p className="text-sm leading-relaxed" style={{ color: C.muted }}>{insights.sentiment.summary}</p>
+                    </div>
+                  )}
+
+                  {/* Fund-Level Volatility */}
+                  {insights.fundInsights && insights.fundInsights.length > 0 && (
+                    <div className="p-6 rounded-2xl border flex-grow" style={{ background: C.card, borderColor: C.border }}>
+                      <h3 className="text-sm font-bold uppercase tracking-widest mb-4" style={{ color: C.muted }}>Fund Telemetry</h3>
+                      <div className="space-y-4 max-h-[300px] overflow-y-auto pr-2">
+                        {insights.fundInsights.map((fund, idx) => (
+                          <div key={idx} className="p-3 border rounded-xl" style={{ borderColor: C.border, background: '#091325' }}>
+                            <div className="flex justify-between items-start mb-2">
+                              <span className="text-sm font-bold" style={{ color: C.text }}>{fund.fundName}</span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 text-xs">
+                              {fund.momentum && (
+                                <div>
+                                  <span style={{ color: C.dim }} className="block mb-1">Momentum</span>
+                                  <span style={{ color: fund.momentum.status === 'Bullish' ? C.green : fund.momentum.status === 'Bearish' ? C.red : C.muted }}>
+                                    {fund.momentum.status} ({fund.momentum.changePct > 0 ? '+' : ''}{fund.momentum.changePct?.toFixed(1) || '0.0'}%)
+                                  </span>
+                                </div>
+                              )}
+                              {fund.volatility && (
+                                <div>
+                                  <span style={{ color: C.dim }} className="block mb-1">Volatility</span>
+                                  <span style={{ color: fund.volatility.level === 'Low' ? C.green : fund.volatility.level === 'High' ? C.red : C.muted }}>
+                                    {fund.volatility.level} Risk
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
-                
               </div>
             )}
           </div>

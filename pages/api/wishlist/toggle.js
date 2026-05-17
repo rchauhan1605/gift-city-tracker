@@ -31,6 +31,11 @@ export default async function handler(req, res) {
     if (existing) {
       // Remove
       await supabase.from('wishlist').delete().eq('id', existing.id);
+      
+      // Clear the user's AI Insight Cache since their portfolio changed
+      await supabase.from('notifications').delete().eq('lead_id', lead.id).eq('type', 'ai_insight');
+      console.log(`[OBSERVABILITY] AI Insight CACHE INVALIDATED for user: ${email} (Removed fund: ${fund_id})`);
+
       return res.status(200).json({ saved: false, fund_id });
     } else {
       // Get current NAV for this fund
@@ -52,6 +57,11 @@ export default async function handler(req, res) {
         });
 
       if (insertError) throw insertError;
+
+      // Clear the user's AI Insight Cache since their portfolio changed
+      await supabase.from('notifications').delete().eq('lead_id', lead.id).eq('type', 'ai_insight');
+      console.log(`[OBSERVABILITY] AI Insight CACHE INVALIDATED for user: ${email} (Added fund: ${fund_id})`);
+
       return res.status(200).json({ saved: true, fund_id });
     }
   } catch (err) {
