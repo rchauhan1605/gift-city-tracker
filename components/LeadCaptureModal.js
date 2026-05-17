@@ -1,4 +1,4 @@
-// components/LeadCaptureModal.js
+// components/LeadCaptureModal.js - v2.0 Released
 // NOTE: This file must ONLY be loaded client-side (dynamic import with ssr:false in _app.js).
 // It touches localStorage and window which do not exist on the server.
 import { useState, useEffect, useRef } from 'react';
