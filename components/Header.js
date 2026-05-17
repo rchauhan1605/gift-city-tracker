@@ -8,6 +8,7 @@ export default function Header() {
   const router = useRouter();
   const [user, setUser] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const checkUser = async () => {
@@ -67,12 +68,13 @@ export default function Header() {
           </Link>
         </nav>
 
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-3 sm:gap-6">
           {user ? (
             <button 
               onClick={openSidebar}
               className="relative p-0.5 rounded-full border-2 transition-all hover:scale-105"
               style={{ borderColor: '#1A2D4A' }}
+              aria-label="Open portfolio sidebar"
             >
               <div 
                 className="w-9 h-9 rounded-full flex items-center justify-center font-bold"
@@ -90,7 +92,7 @@ export default function Header() {
           ) : (
             <button 
               onClick={showLogin}
-              className="text-sm font-medium transition-colors"
+              className="text-sm font-medium transition-colors py-2 px-3 focus:outline-none focus:ring-2 focus:ring-gold rounded"
               style={{ color: '#8A9BBB' }}
             >
               Sign In
@@ -106,13 +108,94 @@ export default function Header() {
           >
             Consult Expert
           </a>
+
+          {/* Mobile Burger Menu Button */}
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="md:hidden flex items-center justify-center p-2 rounded-lg text-muted hover:text-white transition-all focus:outline-none focus:ring-2 focus:ring-gold"
+            style={{ minWidth: '48px', minHeight: '48px', color: '#8A9BBB' }}
+            aria-label={mobileMenuOpen ? "Close mobile menu" : "Open mobile menu"}
+            aria-expanded={mobileMenuOpen}
+          >
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              {mobileMenuOpen ? (
+                <path d="M18 6L6 18M6 6l12 12" />
+              ) : (
+                <>
+                  <line x1="3" y1="12" x2="21" y2="12" />
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <line x1="3" y1="18" x2="21" y2="18" />
+                </>
+              )}
+            </svg>
+          </button>
         </div>
       </div>
+
+      {/* Mobile sliding drawer overlay */}
+      {mobileMenuOpen && (
+        <div 
+          className="fixed inset-0 z-[99] md:hidden flex justify-end"
+          onClick={() => setMobileMenuOpen(false)}
+          style={{ backgroundColor: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(4px)', top: '80px' }}
+        >
+          <div 
+            className="w-full max-w-[280px] h-[calc(100vh-80px)] flex flex-col justify-between p-6 shadow-2xl animate-slide-in"
+            style={{ backgroundColor: '#0F1E35', borderLeft: '1px solid #1A2D4A' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <nav className="flex flex-col gap-6 mt-4">
+              <Link 
+                href="/" 
+                onClick={() => setMobileMenuOpen(false)}
+                className={`text-base font-bold transition-colors pb-3 border-b border-navy-500 ${router.pathname === '/' ? 'text-gold' : 'text-muted hover:text-white'}`}
+              >
+                Explore Funds
+              </Link>
+              <Link 
+                href="/compare" 
+                onClick={() => setMobileMenuOpen(false)}
+                className={`text-base font-bold transition-colors pb-3 border-b border-navy-500 ${router.pathname === '/compare' ? 'text-gold' : 'text-muted hover:text-white'}`}
+              >
+                Compare Funds
+              </Link>
+              <Link 
+                href="/watchlist" 
+                onClick={() => setMobileMenuOpen(false)}
+                className={`text-base font-bold transition-colors pb-3 border-b border-navy-500 ${router.pathname === '/watchlist' ? 'text-gold' : 'text-muted hover:text-white'}`}
+              >
+                My Watchlist
+              </Link>
+            </nav>
+
+            <div className="pb-8">
+              <a
+                href="https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center w-full py-3.5 rounded-xl font-bold text-sm transition-all hover:scale-[1.02] shadow-lg shadow-gold/10"
+                style={{ backgroundColor: '#C5A059', color: '#060E1F' }}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Consult Expert →
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
       
       <style>{`
         .text-gold { color: #C5A059; }
         .text-muted { color: #8A9BBB; }
         .border-navy { border-color: #060E1F; }
+        .border-navy-500 { border-color: #1E3358; }
+        @keyframes slideInMobile {
+          from { transform: translateX(100%); }
+          to { transform: translateX(0); }
+        }
+        .animate-slide-in {
+          animation: slideInMobile 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
       `}</style>
     </header>
   );

@@ -41,6 +41,8 @@ const S = {
     position: 'relative',
     boxShadow: '0 24px 48px rgba(0, 0, 0, 0.5)',
     animation: 'gcfSlideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both',
+    maxHeight: 'calc(100vh - 40px)',
+    overflowY: 'auto',
   },
   closeBtn: {
     position: 'absolute', top: '14px', right: '14px',
@@ -350,6 +352,20 @@ export default function LeadCaptureModal() {
             border-radius: 16px !important;
           }
         }
+        @media (max-height: 520px) {
+          #gcf-modal-box {
+            padding: 20px 24px !important;
+            max-height: 95vh !important;
+          }
+          .gcf-modal-title {
+            font-size: 18px !important;
+            margin-bottom: 4px !important;
+          }
+          .gcf-modal-sub {
+            font-size: 13px !important;
+            margin-bottom: 12px !important;
+          }
+        }
       `}</style>
 
       <div id="gcf-modal-box" style={S.modal}>
@@ -361,12 +377,12 @@ export default function LeadCaptureModal() {
         {/* ── DETAILS STEP ── */}
         {step === 'details' && (
           <div>
-            <h2 style={S.title}>
+            <h2 style={S.title} className="gcf-modal-title">
               {mode === 're-verify'
                 ? `Welcome back, ${name.split(' ')[0] || 'there'}`
                 : 'Track GIFT City Funds'}
             </h2>
-            <p style={S.sub}>
+            <p style={S.sub} className="gcf-modal-sub">
               {mode === 're-verify'
                 ? 'Quick verify to access your watchlist.'
                 : 'Save funds, get NAV alerts, and stay ahead of the market.'}
@@ -425,8 +441,8 @@ export default function LeadCaptureModal() {
         {/* ── OTP STEP ── */}
         {step === 'otp' && (
           <div>
-            <h2 style={S.title}>Check your inbox</h2>
-            <p style={S.sub}>
+            <h2 style={S.title} className="gcf-modal-title">Check your inbox</h2>
+            <p style={S.sub} className="gcf-modal-sub">
               We sent a 6-digit code to{' '}
               <span style={{ color: C.text, fontWeight: 600 }}>{email}</span>
             </p>
@@ -501,8 +517,8 @@ export default function LeadCaptureModal() {
               </svg>
             </div>
 
-            <h2 style={S.title}>You're all set, {user?.name?.split(' ')[0] || 'there'}!</h2>
-            <p style={S.sub}>Tap ♡ on any fund card to save it to your watchlist.</p>
+            <h2 style={S.title} className="gcf-modal-title">You're all set, {user?.name?.split(' ')[0] || 'there'}!</h2>
+            <p style={S.sub} className="gcf-modal-sub">Tap ♡ on any fund card to save it to your watchlist.</p>
 
             {/* bouncing arrow hint */}
             <div style={{ marginBottom: '24px', animation: 'gcfBounce 1.8s ease-in-out infinite' }}>

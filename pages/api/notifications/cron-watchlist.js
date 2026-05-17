@@ -6,8 +6,8 @@
 // Securable via CRON_SECRET header verification.
 // ============================================================
 
-import { getAdminClient } from '../../../lib/supabase';
-import { compilePersonalizedWatchlistNews } from '../../../lib/newsEngine';
+import { getAdminClient } from '../../../lib/supabase.js';
+import { compilePersonalizedWatchlistNews } from '../../../lib/newsEngine.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -217,17 +217,54 @@ function buildWatchlistEmailHtml(name, updates, articles) {
     `;
   }).join('');
 
-  const articleCards = articles.map(art => `
-    <div style="background: #0F1E35; border: 1px solid #1A2D4A; border-radius: 8px; padding: 16px; margin-bottom: 16px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-        <span style="color: #C5A059; font-size: 11px; font-weight: bold; text-transform: uppercase;">${art.source} • ${art.published_at}</span>
-        <span style="color: #52617A; font-size: 11px;">Match Score: ${art.relevance_score}</span>
+  const articleCards = articles.map(art => {
+    const sentiment = art.sentiment || 'neutral';
+    
+    // Curated high-contrast HSL color schemes for clean dark-mode presentation in major clients
+    let badgeBg = '#1A2333';
+    let badgeColor = '#8A9BBB';
+    let label = 'Neutral Sentiment';
+
+    if (sentiment === 'positive') {
+      badgeBg = '#0E2E1B';
+      badgeColor = '#4ADE80';
+      label = 'Positive Sentiment';
+    } else if (sentiment === 'negative') {
+      badgeBg = '#3D1313';
+      badgeColor = '#F87171';
+      label = 'Cautious Sentiment';
+    }
+
+    return `
+      <div style="background: #0F1E35; border: 1px solid #1A2D4A; border-radius: 8px; padding: 16px; margin-bottom: 16px;">
+        <!-- Bulletproof table layout for maximum email client compatibility (Outlook, Yahoo, Gmail) -->
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 8px;">
+          <tr>
+            <td style="color: #C5A059; font-size: 11px; font-weight: bold; text-transform: uppercase; text-align: left; padding: 0; vertical-align: middle;">
+              ${art.source} • ${art.published_at}
+            </td>
+            <td style="text-align: right; padding: 0; vertical-align: middle;">
+              <span style="background: ${badgeBg}; color: ${badgeColor}; font-size: 10px; font-weight: bold; padding: 3px 8px; border-radius: 4px; display: inline-block; white-space: nowrap;">
+                ${label}
+              </span>
+            </td>
+          </tr>
+        </table>
+        <h3 style="color: #F0EDE6; font-size: 15px; margin: 0 0 8px; font-weight: bold; line-height: 1.3;">${art.title}</h3>
+        <p style="color: #8A9BBB; font-size: 13px; margin: 0 0 12px; line-height: 1.5;">${art.summary}</p>
+        <table style="width: 100%; border-collapse: collapse;">
+          <tr>
+            <td style="padding: 0; text-align: left; vertical-align: middle;">
+              <a href="${art.url}" target="_blank" style="color: #C5A059; font-size: 13px; font-weight: bold; text-decoration: none;">Read Article →</a>
+            </td>
+            <td style="padding: 0; text-align: right; color: #52617A; font-size: 11px; vertical-align: middle;">
+              Match Score: ${art.relevance_score}
+            </td>
+          </tr>
+        </table>
       </div>
-      <h3 style="color: #F0EDE6; font-size: 15px; margin: 0 0 8px; font-weight: bold;">${art.title}</h3>
-      <p style="color: #8A9BBB; font-size: 13px; margin: 0 0 12px; line-height: 1.5;">${art.summary}</p>
-      <a href="${art.url}" target="_blank" style="color: #C5A059; font-size: 13px; font-weight: bold; text-decoration: none;">Read Article →</a>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 
   return `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #060E1F; color: #F0EDE6; padding: 40px 20px; max-width: 600px; margin: 0 auto; border-radius: 12px;">

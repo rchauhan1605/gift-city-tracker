@@ -21,9 +21,10 @@ export default function WatchlistDashboard() {
   const [wishlist, setWishlist] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [news, setNews] = useState([]);
+  const [insights, setInsights] = useState(null);
   const [loading, setLoading] = useState(true);
   const [expandedUpdate, setExpandedUpdate] = useState(null);
-  const [activeTab, setActiveTab] = useState('portfolio'); // 'portfolio' | 'updates' | 'news'
+  const [activeTab, setActiveTab] = useState('portfolio'); // 'portfolio' | 'updates' | 'news' | 'insights'
 
   useEffect(() => {
     const storedUser = getStoredUser();
@@ -58,6 +59,12 @@ export default function WatchlistDashboard() {
       const newsRes = await fetch(`/api/notifications/news-feed?email=${email}`);
       const newsData = await newsRes.json();
       if (newsRes.ok) setNews(newsData.articles || []);
+
+      // 4. Fetch AI Insights & Telemetry
+      const viewed = localStorage.getItem('gct_viewed_funds') || '';
+      const iRes = await fetch(`/api/insights/get?email=${email}&viewed=${viewed}`);
+      const iData = await iRes.json();
+      if (iRes.ok && iData.insights) setInsights(iData.insights);
 
     } catch (err) {
       console.error('Watchlist dashboard fetch error:', err);
@@ -286,6 +293,14 @@ export default function WatchlistDashboard() {
           >
             Portfolio News Feed ({news.length})
           </button>
+          <button
+            onClick={() => setActiveTab('insights')}
+            className={`py-4 px-6 font-bold text-sm border-b-2 transition-all flex items-center gap-2 ${activeTab === 'insights' ? 'border-gold text-gold' : 'border-transparent text-dim hover:text-muted'}`}
+            style={{ borderBottomColor: activeTab === 'insights' ? C.gold : 'transparent', color: activeTab === 'insights' ? C.gold : undefined }}
+          >
+            AI Insights & Telemetry
+            <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm" style={{ color: C.gold, border: `1px solid ${C.gold}30`, backgroundColor: 'rgba(197, 160, 89, 0.1)' }}>BETA</span>
+          </button>
         </div>
 
         {/* Tab 1: Portfolio Watchlist */}
@@ -305,71 +320,127 @@ export default function WatchlistDashboard() {
                 </Link>
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border" style={{ borderColor: C.border, background: C.card }}>
-                <table className="min-w-full divide-y" style={{ divideColor: C.border }}>
-                  <thead>
-                    <tr style={{ background: '#091325' }}>
-                      <th className="px-6 py-4 text-left text-xs font-bold uppercase tracking-wider" style={{ color: C.muted }}>Fund Details</th>
-                      <th className="px-6 py-4 text-right text-xs font-bold uppercase tracking-wider" style={{ color: C.muted }}>Current NAV</th>
-                      <th className="px-6 py-4 text-center text-xs font-bold uppercase tracking-wider" style={{ color: C.muted }}>7-Day NAV Trend</th>
-                      <th className="px-6 py-4 text-right text-xs font-bold uppercase tracking-wider" style={{ color: C.muted }}>1-Year Returns</th>
-                      <th className="px-6 py-4 text-right text-xs font-bold uppercase tracking-wider" style={{ color: C.muted }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y" style={{ divideColor: C.border }}>
-                    {wishlist.map(item => {
-                      const fund = item.fund_details || {};
-                      
-                      // extract nav history points safely
-                      const historyPoints = (fund.nav_history || [])
-                        .sort((a, b) => new Date(a.nav_date) - new Date(b.nav_date))
-                        .slice(-7)
-                        .map(h => parseFloat(h.nav_value));
+              <>
+                {/* Desktop view: Tabular representation */}
+                <div className="hidden md:block overflow-x-auto rounded-2xl border animate-fade-in" style={{ borderColor: C.border, background: C.card }}>
+                  <table className="min-w-full divide-y" style={{ divideColor: C.border }}>
+                    <thead>
+                      <tr style={{ background: '#091325' }}>
+                        <th className="px-6 py-4 text-left text-xs font-bold uppercase tracking-wider" style={{ color: C.muted }}>Fund Details</th>
+                        <th className="px-6 py-4 text-right text-xs font-bold uppercase tracking-wider" style={{ color: C.muted }}>Current NAV</th>
+                        <th className="px-6 py-4 text-center text-xs font-bold uppercase tracking-wider" style={{ color: C.muted }}>7-Day NAV Trend</th>
+                        <th className="px-6 py-4 text-right text-xs font-bold uppercase tracking-wider" style={{ color: C.muted }}>1-Year Returns</th>
+                        <th className="px-6 py-4 text-right text-xs font-bold uppercase tracking-wider" style={{ color: C.muted }}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y" style={{ divideColor: C.border }}>
+                      {wishlist.map(item => {
+                        const fund = item.fund_details || {};
+                        const historyPoints = (fund.nav_history || [])
+                          .sort((a, b) => new Date(a.nav_date) - new Date(b.nav_date))
+                          .slice(-7)
+                          .map(h => parseFloat(h.nav_value));
+                        const returns = fund.return_1y !== null && fund.return_1y !== undefined 
+                          ? `${fund.return_1y.toFixed(2)}%`
+                          : '—';
+                        
+                        return (
+                          <tr key={item.id} className="hover:bg-navy/15 transition-all">
+                            <td className="px-6 py-5 whitespace-nowrap">
+                              <div className="flex flex-col">
+                                <Link href={`/fund/${item.fund_id}`} className="font-bold text-sm sm:text-base hover:text-gold transition-colors" style={{ color: C.text }}>
+                                  {item.fund_name}
+                                </Link>
+                                <span className="text-xs mt-0.5" style={{ color: C.dim }}>{fund.amc || 'Mutual Fund'} • ISIN: {fund.isin || '—'}</span>
+                              </div>
+                            </td>
+                            <td className="px-6 py-5 text-right whitespace-nowrap">
+                              <span className="font-mono font-bold text-sm sm:text-base">${fund.nav?.toFixed(2) || '—'}</span>
+                              <span className="block text-[10px] mt-0.5" style={{ color: C.dim }}>Updated: {fund.nav_date || '—'}</span>
+                            </td>
+                            <td className="px-6 py-5 text-center whitespace-nowrap flex items-center justify-center">
+                              {renderSparkline(historyPoints)}
+                            </td>
+                            <td className="px-6 py-5 text-right whitespace-nowrap font-mono font-bold" style={{ color: fund.return_1y >= 0 ? C.green : C.text }}>
+                              {returns}
+                            </td>
+                            <td className="px-6 py-5 text-right whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-3">
+                                <Link href={`/fund/${item.fund_id}`} className="text-xs px-3 py-1.5 rounded-lg border font-bold hover:bg-navy transition-all" style={{ borderColor: C.border, color: C.text }}>
+                                  View Analytics
+                                </Link>
+                                <button 
+                                  onClick={() => toggleWishlist(item.fund_id, item.fund_name)}
+                                  className="text-xs px-3 py-1.5 rounded-lg border font-bold hover:bg-red/10 hover:text-red hover:border-red transition-all"
+                                  style={{ borderColor: C.border, color: C.muted }}
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
 
-                      const returns = fund.return_1y !== null && fund.return_1y !== undefined 
-                        ? `${fund.return_1y.toFixed(2)}%`
-                        : '—';
-                      
-                      return (
-                        <tr key={item.id} className="hover:bg-navy/15 transition-all">
-                          <td className="px-6 py-5 whitespace-nowrap">
-                            <div className="flex flex-col">
-                              <Link href={`/fund/${item.fund_id}`} className="font-bold text-sm sm:text-base hover:text-gold transition-colors" style={{ color: C.text }}>
-                                {item.fund_name}
-                              </Link>
-                              <span className="text-xs mt-0.5" style={{ color: C.dim }}>{fund.amc || 'Mutual Fund'} • ISIN: {fund.isin || '—'}</span>
-                            </div>
-                          </td>
-                          <td className="px-6 py-5 text-right whitespace-nowrap">
-                            <span className="font-mono font-bold text-sm sm:text-base">${fund.nav?.toFixed(2) || '—'}</span>
-                            <span className="block text-[10px] mt-0.5" style={{ color: C.dim }}>Updated: {fund.nav_date || '—'}</span>
-                          </td>
-                          <td className="px-6 py-5 text-center whitespace-nowrap flex items-center justify-center">
+                {/* Mobile view: Stacked card representation */}
+                <div className="block md:hidden space-y-4 animate-fade-in">
+                  {wishlist.map(item => {
+                    const fund = item.fund_details || {};
+                    const historyPoints = (fund.nav_history || [])
+                      .sort((a, b) => new Date(a.nav_date) - new Date(b.nav_date))
+                      .slice(-7)
+                      .map(h => parseFloat(h.nav_value));
+                    const returns = fund.return_1y !== null && fund.return_1y !== undefined 
+                      ? `${fund.return_1y.toFixed(2)}%`
+                      : '—';
+
+                    return (
+                      <div key={item.id} className="p-5 rounded-2xl border flex flex-col gap-4" style={{ borderColor: C.border, background: C.card }}>
+                        <div className="flex justify-between items-start gap-3">
+                          <div className="flex flex-col">
+                            <Link href={`/fund/${item.fund_id}`} className="font-bold text-base hover:text-gold transition-colors" style={{ color: C.text }}>
+                              {item.fund_name}
+                            </Link>
+                            <span className="text-xs mt-0.5" style={{ color: C.dim }}>{fund.amc || 'Mutual Fund'}</span>
+                          </div>
+                          <button 
+                            onClick={() => toggleWishlist(item.fund_id, item.fund_name)}
+                            className="text-xs px-2.5 py-1.5 rounded-lg border font-bold hover:bg-red/10 hover:text-red hover:border-red transition-all shrink-0"
+                            style={{ borderColor: C.border, color: C.muted }}
+                          >
+                            Remove
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 pt-3 border-t border-dashed" style={{ borderColor: C.border }}>
+                          <div>
+                            <span className="text-[10px] block" style={{ color: C.dim, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Current NAV</span>
+                            <span className="font-mono font-bold text-base">${fund.nav?.toFixed(2) || '—'}</span>
+                            <span className="block text-[9px]" style={{ color: C.dim }}>{fund.nav_date || '—'}</span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-[10px] block" style={{ color: C.dim, textTransform: 'uppercase', letterSpacing: '0.04em' }}>1-Year Return</span>
+                            <span className="font-mono font-bold text-base" style={{ color: fund.return_1y >= 0 ? C.green : C.text }}>{returns}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-3 border-t border-dashed" style={{ borderColor: C.border }}>
+                          <div>
+                            <span className="text-[10px] block mb-1" style={{ color: C.dim, textTransform: 'uppercase', letterSpacing: '0.04em' }}>7-Day NAV Trend</span>
                             {renderSparkline(historyPoints)}
-                          </td>
-                          <td className="px-6 py-5 text-right whitespace-nowrap font-mono font-bold" style={{ color: fund.return_1y >= 0 ? C.green : C.text }}>
-                            {returns}
-                          </td>
-                          <td className="px-6 py-5 text-right whitespace-nowrap">
-                            <div className="flex items-center justify-end gap-3">
-                              <Link href={`/fund/${item.fund_id}`} className="text-xs px-3 py-1.5 rounded-lg border font-bold hover:bg-navy transition-all" style={{ borderColor: C.border, color: C.text }}>
-                                View Analytics
-                              </Link>
-                              <button 
-                                onClick={() => toggleWishlist(item.fund_id, item.fund_name)}
-                                className="text-xs px-3 py-1.5 rounded-lg border font-bold hover:bg-red/10 hover:text-red hover:border-red transition-all"
-                                style={{ borderColor: C.border, color: C.muted }}
-                              >
-                                Remove
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                          </div>
+                          <Link href={`/fund/${item.fund_id}`} className="text-xs px-4 py-2.5 rounded-lg border font-bold hover:bg-navy transition-all" style={{ borderColor: C.gold, color: C.gold }}>
+                            View Analytics →
+                          </Link>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </div>
         )}
@@ -566,9 +637,19 @@ export default function WatchlistDashboard() {
                   <div key={idx} className="p-6 rounded-2xl border flex flex-col justify-between" style={{ background: C.card, borderColor: C.border }}>
                     <div>
                       <div className="flex justify-between items-center">
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#C5A059]/10" style={{ color: C.gold }}>
-                          {art.fund_name || 'GIFT City IFSC'}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#C5A059]/10" style={{ color: C.gold }}>
+                            {art.fund_name || 'GIFT City IFSC'}
+                          </span>
+                          {art.sentiment && (
+                            <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded" style={{ 
+                              color: art.sentiment === 'positive' ? C.green : art.sentiment === 'negative' ? C.red : C.text, 
+                              background: art.sentiment === 'positive' ? 'rgba(74, 222, 128, 0.1)' : art.sentiment === 'negative' ? 'rgba(248, 113, 113, 0.1)' : 'rgba(240, 237, 230, 0.1)'
+                            }}>
+                              {art.sentiment === 'positive' ? 'Positive' : art.sentiment === 'negative' ? 'Cautious' : 'Neutral'}
+                            </span>
+                          )}
+                        </div>
                         <span className="text-[11px]" style={{ color: C.dim }}>
                           {art.published_at}
                         </span>
@@ -594,6 +675,105 @@ export default function WatchlistDashboard() {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab 4: AI Insights & Telemetry */}
+        {activeTab === 'insights' && (
+          <div className="space-y-6 animate-fade-in">
+            {/* Header / Key Takeaways */}
+            <div className="p-6 rounded-2xl border" style={{ background: C.card, borderColor: C.border }}>
+              <div className="flex items-center gap-3 mb-4">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="2">
+                  <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                </svg>
+                <h2 className="text-xl font-bold">Executive AI Summary</h2>
+              </div>
+              
+              {(!insights || (!insights.keyTakeaways && !insights.diversification)) ? (
+                <p style={{ color: C.muted }} className="text-sm">Processing telemetry... Add funds to your watchlist to generate insights.</p>
+              ) : (
+                <div className="space-y-4">
+                  {(insights.keyTakeaways || []).map((point, idx) => (
+                    <div key={idx} className="flex gap-3">
+                      <div className="w-1.5 h-1.5 rounded-full mt-2 shrink-0" style={{ background: C.gold }}></div>
+                      <p className="text-sm md:text-base leading-relaxed" style={{ color: C.text }}>{point}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {insights && insights.diversification && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                
+                {/* Diversification Engine */}
+                <div className="p-6 rounded-2xl border flex flex-col" style={{ background: C.card, borderColor: C.border }}>
+                  <h3 className="text-sm font-bold uppercase tracking-widest mb-4" style={{ color: C.muted }}>Portfolio Diversification</h3>
+                  <div className="flex items-baseline gap-2 mb-4">
+                    <span className="text-3xl font-extrabold" style={{ color: insights.diversification.score > 60 ? C.green : insights.diversification.score > 30 ? C.gold : C.red }}>
+                      {insights.diversification.level}
+                    </span>
+                  </div>
+                  <p className="text-sm leading-relaxed mb-6" style={{ color: C.text }}>{insights.diversification.summary}</p>
+                  
+                  <div className="space-y-3 mt-auto">
+                    {insights.diversification.recommendations.map((rec, idx) => (
+                      <div key={idx} className="p-3 rounded-lg border text-xs leading-relaxed" style={{ background: '#091325', borderColor: C.border, color: C.muted }}>
+                        {rec}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Sentiment & Telemetry */}
+                <div className="space-y-6 flex flex-col">
+                  {/* Aggregated Sentiment */}
+                  <div className="p-6 rounded-2xl border" style={{ background: C.card, borderColor: C.border }}>
+                    <h3 className="text-sm font-bold uppercase tracking-widest mb-4" style={{ color: C.muted }}>Aggregated News Sentiment</h3>
+                    <div className="flex justify-between items-center mb-4">
+                      <span className="text-2xl font-extrabold" style={{ color: insights.sentiment.level === 'Positive' ? C.green : insights.sentiment.level === 'Cautious' ? C.red : C.text }}>
+                        {insights.sentiment.level}
+                      </span>
+                      <div className="flex gap-2 text-xs font-bold font-mono">
+                        <span className="px-2 py-1 rounded" style={{ background: 'rgba(74, 222, 128, 0.1)', color: C.green }}>+{insights.sentiment.positiveCount}</span>
+                        <span className="px-2 py-1 rounded" style={{ background: 'rgba(248, 113, 113, 0.1)', color: C.red }}>-{insights.sentiment.negativeCount}</span>
+                      </div>
+                    </div>
+                    <p className="text-sm leading-relaxed" style={{ color: C.muted }}>{insights.sentiment.summary}</p>
+                  </div>
+
+                  {/* Fund-Level Volatility */}
+                  <div className="p-6 rounded-2xl border flex-grow" style={{ background: C.card, borderColor: C.border }}>
+                    <h3 className="text-sm font-bold uppercase tracking-widest mb-4" style={{ color: C.muted }}>Fund Telemetry</h3>
+                    <div className="space-y-4 max-h-[300px] overflow-y-auto pr-2">
+                      {(insights.fundInsights || []).map((fund, idx) => (
+                        <div key={idx} className="p-3 border rounded-xl" style={{ borderColor: C.border, background: '#091325' }}>
+                          <div className="flex justify-between items-start mb-2">
+                            <span className="text-sm font-bold" style={{ color: C.text }}>{fund.fundName}</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 text-xs">
+                            <div>
+                              <span style={{ color: C.dim }} className="block mb-1">Momentum</span>
+                              <span style={{ color: fund.momentum.status === 'Bullish' ? C.green : fund.momentum.status === 'Bearish' ? C.red : C.muted }}>
+                                {fund.momentum.status} ({fund.momentum.changePct > 0 ? '+' : ''}{fund.momentum.changePct.toFixed(1)}%)
+                              </span>
+                            </div>
+                            <div>
+                              <span style={{ color: C.dim }} className="block mb-1">Volatility</span>
+                              <span style={{ color: fund.volatility.level === 'Low' ? C.green : fund.volatility.level === 'High' ? C.red : C.muted }}>
+                                {fund.volatility.level} Risk
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                
               </div>
             )}
           </div>

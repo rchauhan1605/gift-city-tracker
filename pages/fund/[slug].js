@@ -118,6 +118,25 @@ export default function FundPage({ fund: initialFund }) {
       supabase.removeChannel(channel);
     };
   }, [fund.slug]);
+
+  // Log telemetry view for personalized AI insights
+  useEffect(() => {
+    try {
+      const MAX_VIEWED = 5;
+      const stored = localStorage.getItem('gct_viewed_funds');
+      let viewedSlugs = stored ? stored.split(',') : [];
+      // Remove it if it exists to append it to the front
+      viewedSlugs = viewedSlugs.filter(s => s !== fund.slug);
+      viewedSlugs.unshift(fund.slug);
+      // Keep only recent MAX_VIEWED
+      if (viewedSlugs.length > MAX_VIEWED) {
+        viewedSlugs = viewedSlugs.slice(0, MAX_VIEWED);
+      }
+      localStorage.setItem('gct_viewed_funds', viewedSlugs.join(','));
+    } catch (e) {
+      console.warn('Telemetry persistence failed', e);
+    }
+  }, [fund.slug]);
   const riskColor = fund.risk === 'Very High' ? 'text-red-400' : 
                    fund.risk === 'High' ? 'text-orange-400' :
                    fund.risk === 'Moderate-High' ? 'text-yellow-400' :
@@ -208,6 +227,44 @@ export default function FundPage({ fund: initialFund }) {
                     Last updated: {formatDate(fund.navDate)}
                   </div>
                 )}
+                
+                {/* AI Telemetry Header Overlays */}
+                {(() => {
+                  if (!fund.navHistory || fund.navHistory.length < 2) return null;
+                  
+                  const historyPoints = [...fund.navHistory].sort((a,b) => new Date(a.nav_date) - new Date(b.nav_date));
+                  const recent = historyPoints.slice(-7).map(h => parseFloat(h.nav_value));
+                  
+                  const sum = recent.reduce((a,b) => a+b, 0);
+                  const avg = sum / recent.length;
+                  const latest = recent[recent.length-1];
+                  const changePct = ((latest - avg) / avg) * 100;
+                  
+                  let momColor = '#8A9BBB'; let momLabel = 'Stable';
+                  if (changePct > 0.5) { momColor = '#4ADE80'; momLabel = 'Bullish'; }
+                  else if (changePct < -0.5) { momColor = '#F87171'; momLabel = 'Bearish'; }
+                  
+                  let volColor = '#4ADE80'; let volLabel = 'Low Risk';
+                  if (recent.length >= 3) {
+                    const variance = recent.reduce((a,b) => a + Math.pow(b - avg, 2), 0) / recent.length;
+                    const ratio = Math.sqrt(variance) / avg;
+                    if (ratio > 0.03) { volColor = '#F87171'; volLabel = 'High Volatility'; }
+                    else if (ratio > 0.01) { volColor = '#C5A059'; volLabel = 'Moderate Volatility'; }
+                  }
+                  
+                  return (
+                    <div className="mt-4 flex flex-col gap-2 border-t pt-3 text-left" style={{ borderColor: '#1E3358' }}>
+                      <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider">
+                        <span style={{ color: '#8A9BBB' }}>Momentum</span>
+                        <span style={{ color: momColor, background: `${momColor}15`, padding: '2px 6px', borderRadius: '4px' }}>{momLabel}</span>
+                      </div>
+                      <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider">
+                        <span style={{ color: '#8A9BBB' }}>Volatility</span>
+                        <span style={{ color: volColor, background: `${volColor}15`, padding: '2px 6px', borderRadius: '4px' }}>{volLabel}</span>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
