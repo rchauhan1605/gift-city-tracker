@@ -21,21 +21,26 @@ const C = {
 // ── Styles ────────────────────────────────────────────────────────────────────
 const S = {
   overlay: {
-    position: 'fixed', inset: 0,
-    backgroundColor: 'rgba(0,0,0,0.60)',
+    position: 'fixed',
+    inset: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
     backdropFilter: 'blur(6px)',
-    display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end',
-    zIndex: 9999, padding: '24px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 9999,
+    padding: '20px',
   },
   modal: {
-    backgroundColor: C.card,
-    border: `1px solid ${C.brd}`,
-    borderRadius: '18px',
-    width: '100%', maxWidth: '420px',
-    padding: '32px 28px',
+    backgroundColor: '#0F1E35',
+    border: '1px solid #1A2D4A',
+    borderRadius: '16px',
+    width: '100%',
+    maxWidth: '440px',
+    padding: '40px 36px',
     position: 'relative',
-    boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)',
-    animation: 'gcfSlideUp 0.45s cubic-bezier(0.16,1,0.3,1) both',
+    boxShadow: '0 24px 48px rgba(0, 0, 0, 0.5)',
+    animation: 'gcfSlideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both',
   },
   closeBtn: {
     position: 'absolute', top: '14px', right: '14px',
@@ -119,73 +124,66 @@ export default function LeadCaptureModal() {
 
   // ── Main initialisation — runs only client-side ───────────────────────────
   useEffect(() => {
-    debugModal();
-    console.log('Modal useEffect running');
-    console.log('pathname:', router.pathname);
-    console.log('storedUser:', getStoredUser());
-
-    // Guard 1: never show on admin pages
+    console.log('=== MODAL DEBUG ===')
+    console.log('pathname:', router.pathname)
+    
     if (router.pathname.startsWith('/admin')) {
-      console.log('Admin page — skipping modal');
-      return;
+      console.log('BLOCKED: admin page')
+      return
     }
-
-    // Guard 2: check existing user in localStorage
-    const storedUser = getStoredUser();
-
-    if (storedUser) {
-      setUser(storedUser);
-
-      if (needsReVerification(storedUser)) {
-        console.log('User needs re-verification — timer starting');
-        // Re-verify after 30 days — show modal after 25 s
-        setMode('re-verify');
-        setEmail(storedUser.email);
-        setName(storedUser.name || '');
-        const t = setTimeout(() => {
-          console.log('Re-verify modal appearing');
-          setShow(true);
-        }, 25000);
-        return () => clearTimeout(t);
-      } else {
-        console.log('Verified user — showing welcome pill');
-        // Fully verified returning user — show welcome pill only
-        setMode('welcome');
-        setShow(true);
-        const t = setTimeout(() => setShow(false), 3000);
-        return () => clearTimeout(t);
+    
+    const storedUser = getStoredUser()
+    console.log('storedUser:', storedUser)
+    
+    if (storedUser && !needsReVerification(storedUser)) {
+      console.log('RETURNING USER: showing welcome pill')
+      setMode('welcome')
+      setShow(true)
+      const t = setTimeout(() => setShow(false), 3000)
+      return () => clearTimeout(t)
+    }
+    
+    const dismissed = localStorage.getItem('gcf_lead_dismissed')
+    console.log('dismissed timestamp:', dismissed)
+    
+    if (dismissed) {
+      const threeDays = 3 * 24 * 60 * 60 * 1000
+      const timeSince = Date.now() - parseInt(dismissed)
+      console.log('time since dismiss (ms):', timeSince)
+      if (timeSince < threeDays) {
+        console.log('BLOCKED: dismissed within 3 days')
+        return
       }
     }
+    
+    const captured = localStorage.getItem('gcf_lead_captured')
+    console.log('captured:', captured)
+    
+    if (captured) {
+      console.log('BLOCKED: already captured')
+      return
+    }
+    
+    console.log('STARTING 25 second timer...')
+    const timer = setTimeout(() => {
+      console.log('TIMER FIRED: showing modal now')
+      setShow(true)
+    }, 25000)
+    
+    return () => clearTimeout(timer)
+  }, [router.pathname])
 
-    // Guard 3: Listen for manual open requests (e.g. from wishlist heart)
+  // ── Listen for manual open requests (e.g. from wishlist heart) ────────────
+  useEffect(() => {
     const handleManualOpen = () => {
       console.log('Manual open event received');
+      setStep('details');
+      setMode('new');
       setShow(true);
     };
     window.addEventListener('gcf-open-modal', handleManualOpen);
-
-    // Default timer logic
-    const t = setTimeout(() => {
-      const dismissed = localStorage.getItem('gcf_lead_dismissed');
-      if (dismissed) {
-        const diff = Date.now() - parseInt(dismissed);
-        const days = diff / (1000 * 60 * 60 * 24);
-        if (days < 3) {
-          console.log('Dismissed recently — skipping modal');
-          return;
-        }
-      }
-
-      console.log('Modal appearing via 25s timer');
-      setShow(true);
-    }, 25000);
-
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener('gcf-open-modal', handleManualOpen);
-    };
-
-  }, [router.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => window.removeEventListener('gcf-open-modal', handleManualOpen);
+  }, []);
 
   // ── Listen for imperative trigger from Header "Sign In" ───────────────────
   useEffect(() => {
@@ -283,9 +281,6 @@ export default function LeadCaptureModal() {
     if (val && idx < 5) otpRefs.current[idx + 1]?.focus();
   };
 
-  // ── Nothing to render ─────────────────────────────────────────────────────
-  if (!show && step !== 'onboarding') return null;
-
   // ── Welcome Back Pill (returning verified users) ──────────────────────────
   if (mode === 'welcome' && show) {
     return (
@@ -315,20 +310,23 @@ export default function LeadCaptureModal() {
     );
   }
 
+  // ── Nothing to render ─────────────────────────────────────────────────────
+  if (!show && step !== 'onboarding') return null;
+
   // ── Main modal ────────────────────────────────────────────────────────────
   return (
     <div style={S.overlay}>
       <style>{`
-        @keyframes gcfSlideUp {
-          from { opacity: 0; transform: translateY(50px) scale(0.97); }
+        @keyframes gcfSlideIn {
+          from { opacity: 0; transform: translateY(20px) scale(0.98); }
           to   { opacity: 1; transform: translateY(0)    scale(1); }
         }
         .gcf-inp:focus { border-color: ${C.gold} !important; box-shadow: 0 0 0 2px rgba(197,160,89,0.15); }
         @media (max-width: 480px) {
           #gcf-modal-box {
-            max-width: 100% !important;
-            border-radius: 20px 20px 0 0 !important;
-            padding: 28px 20px !important;
+            max-width: calc(100vw - 40px) !important;
+            padding: 32px 24px !important;
+            border-radius: 16px !important;
           }
         }
       `}</style>
