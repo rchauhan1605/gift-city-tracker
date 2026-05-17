@@ -157,13 +157,13 @@ export default function LeadCaptureModal() {
     }
     
     if (!storedUser) {
-      // 1st time users: Show register pop-up after 10 seconds
-      console.log('STARTING 10 second register timer for new user...')
+      // 1st time users: Show register pop-up after 5 seconds
+      console.log('STARTING 5 second register timer for new user...')
       setMode('new')
       const timer = setTimeout(() => {
         console.log('TIMER FIRED: showing registration modal now')
         setShow(true)
-      }, 10000)
+      }, 5000)
       return () => clearTimeout(timer)
     } else {
       // Registered users: Show log in pop-up after 20 seconds
