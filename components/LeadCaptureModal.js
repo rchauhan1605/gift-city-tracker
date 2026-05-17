@@ -135,14 +135,6 @@ export default function LeadCaptureModal() {
     const storedUser = getStoredUser()
     console.log('storedUser:', storedUser)
     
-    if (storedUser && !needsReVerification(storedUser)) {
-      console.log('RETURNING USER: showing welcome pill')
-      setMode('welcome')
-      setShow(true)
-      const t = setTimeout(() => setShow(false), 3000)
-      return () => clearTimeout(t)
-    }
-    
     const dismissed = localStorage.getItem('gcf_lead_dismissed')
     console.log('dismissed timestamp:', dismissed)
     
@@ -164,14 +156,40 @@ export default function LeadCaptureModal() {
       return
     }
     
-    console.log('STARTING 25 second timer...')
-    const timer = setTimeout(() => {
-      console.log('TIMER FIRED: showing modal now')
-      setShow(true)
-    }, 25000)
-    
-    return () => clearTimeout(timer)
+    if (!storedUser) {
+      // 1st time users: Show register pop-up after 15 seconds
+      console.log('STARTING 15 second register timer for new user...')
+      setMode('new')
+      const timer = setTimeout(() => {
+        console.log('TIMER FIRED: showing registration modal now')
+        setShow(true)
+      }, 15000)
+      return () => clearTimeout(timer)
+    } else {
+      // Registered users: Show log in pop-up after 30 seconds
+      console.log('STARTING 30 second login timer for registered user...')
+      setMode('re-verify')
+      setEmail(storedUser.email)
+      setName(storedUser.name || '')
+      const timer = setTimeout(() => {
+        console.log('TIMER FIRED: showing login modal now')
+        setShow(true)
+      }, 30000)
+      return () => clearTimeout(timer)
+    }
   }, [router.pathname])
+
+  // ── Auto-close for 1st time users after 40 seconds ────────────────────────
+  useEffect(() => {
+    if (show && mode === 'new' && step === 'details') {
+      console.log('New user registration modal shown: starting 40s auto-dismiss timer...')
+      const autoCloseTimer = setTimeout(() => {
+        console.log('40s Auto-dismiss timer fired: closing modal');
+        dismiss();
+      }, 40000);
+      return () => clearTimeout(autoCloseTimer);
+    }
+  }, [show, mode, step]);
 
   // ── Listen for manual open requests (e.g. from wishlist heart) ────────────
   useEffect(() => {
@@ -203,6 +221,9 @@ export default function LeadCaptureModal() {
   const dismiss = () => {
     localStorage.setItem('gcf_lead_dismissed', String(Date.now()));
     setShow(false);
+    setStep('details');
+    setOtp(['','','','','','']);
+    setError('');
   };
 
   const handleSendOTP = async (e) => {
@@ -332,8 +353,10 @@ export default function LeadCaptureModal() {
       `}</style>
 
       <div id="gcf-modal-box" style={S.modal}>
-        {/* ✕ close */}
-        <button style={S.closeBtn} onClick={dismiss} aria-label="Close">×</button>
+        {/* ✕ close - hide for new users during the 40s registration period */}
+        {!(mode === 'new' && step === 'details') && (
+          <button style={S.closeBtn} onClick={dismiss} aria-label="Close">×</button>
+        )}
 
         {/* ── DETAILS STEP ── */}
         {step === 'details' && (
