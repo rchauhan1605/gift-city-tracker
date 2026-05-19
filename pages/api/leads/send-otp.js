@@ -68,7 +68,7 @@ export default async function handler(req, res) {
       const isQuick = mode === 're-verify';
       const subject = isQuick ? `Quick verification — GIFT City Tracker` : `Your GIFT City Tracker OTP`;
 
-      await fetch('https://api.resend.com/emails', {
+      const emailRes = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -78,6 +78,14 @@ export default async function handler(req, res) {
           html: buildOtpEmail(otp, firstName, isQuick),
         }),
       });
+
+      if (!emailRes.ok) {
+        const errBody = await emailRes.text();
+        console.error(`[send-otp] Resend delivery failed (${emailRes.status}):`, errBody);
+        return res.status(500).json({ error: 'Failed to send OTP email' });
+      }
+
+      console.log(`[send-otp] OTP email sent to ${cleanEmail} via Resend (status ${emailRes.status})`);
     }
 
     return res.status(200).json({ success: true });
