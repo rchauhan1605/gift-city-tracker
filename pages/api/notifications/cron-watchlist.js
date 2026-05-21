@@ -74,7 +74,7 @@ export default async function handler(req, res) {
     // 3. Get all active funds for live NAV + returns
     const { data: funds, error: fError } = await supabase
       .from('funds')
-      .select('id, slug, name, current_nav, nav, returns');
+      .select('id, slug, name, current_nav, return_1y');
 
     if (fError) throw fError;
 
@@ -103,9 +103,9 @@ export default async function handler(req, res) {
       // Build fund rows HTML
       const fundRows = items.map(item => {
         const fund = fundMap[item.fund_id];
-        const navValue = fund?.current_nav || fund?.nav || item.last_nav_seen;
+        const navValue = fund?.current_nav || item.last_nav_seen;
         const navDisplay = navValue ? `$${parseFloat(navValue).toFixed(2)}` : 'N/A';
-        const return1Y = fund?.returns?.['1Y'];
+        const return1Y = fund?.return_1y;
         const returnDisplay = (return1Y !== null && return1Y !== undefined)
           ? `${return1Y > 0 ? '+' : ''}${return1Y}%`
           : 'N/A';
