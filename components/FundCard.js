@@ -85,7 +85,7 @@ export default function FundCard({ fund, isSavedInitially = false }) {
       setShowPrompt(true)
       setTimeout(() => setShowPrompt(false), 3000)
       // Trigger modal immediately for higher intent
-      window.dispatchEvent(new CustomEvent('gcf-open-modal'))
+      window.dispatchEvent(new CustomEvent('gcf-show-modal'))
       return
     }
 
