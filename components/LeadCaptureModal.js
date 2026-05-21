@@ -119,31 +119,20 @@ export default function LeadCaptureModal() {
 
   // ── Debug helper ──────────────────────────────────────────────────────────
   const debugModal = () => {
-    console.log('gcf_lead_captured:', localStorage.getItem('gcf_lead_captured'));
-    console.log('gcf_lead_dismissed:', localStorage.getItem('gcf_lead_dismissed'));
-    console.log('gcf_user:', localStorage.getItem('gcf_user'));
   };
 
   // ── Main initialisation — runs only client-side ───────────────────────────
   useEffect(() => {
-    console.log('=== MODAL DEBUG ===')
-    console.log('pathname:', router.pathname)
-    
     if (router.pathname.startsWith('/admin')) {
-      console.log('BLOCKED: admin page')
       return
     }
     
     const storedUser = getStoredUser()
-    console.log('storedUser:', storedUser)
-    
     const dismissed = localStorage.getItem('gcf_lead_dismissed')
-    console.log('dismissed timestamp:', dismissed)
     
     if (dismissed) {
       const threeDays = 3 * 24 * 60 * 60 * 1000
       const timeSince = Date.now() - parseInt(dismissed)
-      console.log('time since dismiss (ms):', timeSince)
       if (timeSince < threeDays) {
         console.warn('⚠️ MODAL BLOCKED: Dismissed recently. Clear localStorage or open an Incognito window to reset for testing!')
         return
@@ -151,7 +140,6 @@ export default function LeadCaptureModal() {
     }
     
     const captured = localStorage.getItem('gcf_lead_captured')
-    console.log('captured:', captured)
     
     if (captured) {
       console.warn('⚠️ MODAL BLOCKED: Already registered. Clear localStorage or open an Incognito window to reset for testing!')
@@ -160,21 +148,17 @@ export default function LeadCaptureModal() {
     
     if (!storedUser) {
       // 1st time users: Show register pop-up after 5 seconds
-      console.log('STARTING 5 second register timer for new user...')
       setMode('new')
       const timer = setTimeout(() => {
-        console.log('TIMER FIRED: showing registration modal now')
         setShow(true)
       }, 5000)
       return () => clearTimeout(timer)
     } else {
       // Registered users: Show log in pop-up after 20 seconds
-      console.log('STARTING 20 second login timer for registered user...')
       setMode('re-verify')
       setEmail(storedUser.email)
       setName(storedUser.name || '')
       const timer = setTimeout(() => {
-        console.log('TIMER FIRED: showing login modal now')
         setShow(true)
       }, 20000)
       return () => clearTimeout(timer)
@@ -184,9 +168,7 @@ export default function LeadCaptureModal() {
   // ── Auto-close for 1st time users after 40 seconds ────────────────────────
   useEffect(() => {
     if (show && mode === 'new' && step === 'details') {
-      console.log('New user registration modal shown: starting 40s auto-dismiss timer...')
       const autoCloseTimer = setTimeout(() => {
-        console.log('40s Auto-dismiss timer fired: closing modal');
         dismiss();
       }, 40000);
       return () => clearTimeout(autoCloseTimer);
@@ -196,7 +178,6 @@ export default function LeadCaptureModal() {
   // ── Listen for manual open requests (e.g. from wishlist heart) ────────────
   useEffect(() => {
     const handleManualOpen = () => {
-      console.log('Manual open event received');
       setStep('details');
       setMode('new');
       setShow(true);
