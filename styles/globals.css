@@ -428,3 +428,170 @@ details[open] summary {
 .glossary-term {
   scroll-margin-top: 100px;
 }
+
+/* ============================================================
+   RESPONSIVE DESIGN — MOBILE FIRST
+   320px  → phones (small)
+   480px  → phones (large)
+   768px  → tablets
+   1024px → small desktop
+   ============================================================ */
+
+/* ── Touch devices — minimum 48px tap targets ────────────── */
+@media (hover: none) and (pointer: coarse) {
+  .filter-btn,
+  .filter-select,
+  .filter-input,
+  select,
+  input[type="text"],
+  input[type="email"],
+  input[type="tel"],
+  input[type="number"],
+  textarea {
+    min-height: 52px !important;
+    /* Prevents iOS Safari from zooming on focus */
+    font-size: 16px !important;
+  }
+
+  button {
+    min-height: 48px;
+  }
+}
+
+/* ── Small phones (≤ 480px) ───────────────────────────────── */
+@media (max-width: 480px) {
+
+  body {
+    font-size: 16px;
+  }
+
+  /* Fund grid: single column */
+  .fund-grid,
+  [class*="grid-cols-3"],
+  [class*="grid-cols-2"] {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+
+  /* Fund card padding */
+  .fund-card {
+    padding: 20px !important;
+  }
+
+  /* Modal fits small screens */
+  #gcf-modal-box {
+    max-width: calc(100vw - 32px) !important;
+    padding: 28px 20px !important;
+    border-radius: 16px !important;
+  }
+
+  /* OTP input boxes */
+  .otp-box,
+  input[inputmode="numeric"] {
+    height: 48px !important;
+    font-size: 20px !important;
+  }
+
+  /* Tooltip repositioned */
+  .tooltip-content {
+    width: 220px;
+    left: 0;
+    transform: none;
+    right: auto;
+  }
+
+  .tooltip-content::after {
+    left: 16px;
+    transform: none;
+  }
+
+  /* Filter buttons */
+  .filter-btn {
+    padding: 8px 12px;
+    font-size: 14px;
+    min-height: 44px;
+  }
+
+  /* NFO banner stacks */
+  .nfo-banner {
+    flex-direction: column !important;
+    gap: 12px;
+    padding: 16px !important;
+    text-align: center;
+  }
+
+  /* Stat boxes stack */
+  .stat-row {
+    flex-direction: column !important;
+  }
+}
+
+/* ── Tablets (481px – 768px) ─────────────────────────────── */
+@media (min-width: 481px) and (max-width: 768px) {
+
+  /* Fund grid: single column on tablets too */
+  .fund-grid {
+    grid-template-columns: 1fr !important;
+    gap: 20px !important;
+  }
+
+  .fund-card {
+    padding: 24px !important;
+  }
+
+  #gcf-modal-box {
+    max-width: 420px !important;
+  }
+}
+
+/* ── Small desktop (769px – 1024px) ─────────────────────── */
+@media (min-width: 769px) and (max-width: 1024px) {
+
+  /* Fund grid: 2 columns */
+  .fund-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+
+/* ── Large desktop (1025px+) ─────────────────────────────── */
+@media (min-width: 1025px) {
+
+  /* Fund grid: 3 columns (already default, just enforcing) */
+  .fund-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* ── Horizontal scroll for filter pills on mobile ────────── */
+@media (max-width: 640px) {
+
+  .filter-pills-row {
+    display: flex;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 6px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    flex-wrap: nowrap;
+  }
+
+  .filter-pills-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-pills-row > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  /* Sidebar full-width on mobile */
+  .sidebar-panel {
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  /* Compare page selects */
+  .compare-select {
+    font-size: 16px !important;
+  }
+}

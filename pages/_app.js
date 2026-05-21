@@ -29,9 +29,7 @@ export default function App({ Component, pageProps }) {
         <meta name="description" content="Track GIFT City mutual funds and offshore investments with real-time NAV updates, historical charts, and personalised watchlists." />
       </Head>
 
-      <main className="min-h-screen" style={{ backgroundColor: '#060E1F' }}>
-        <Component {...pageProps} />
-      </main>
+      <Component {...pageProps} />
 
       {/* Global client-only overlays */}
       <LeadCaptureModal />

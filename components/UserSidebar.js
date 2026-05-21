@@ -16,11 +16,20 @@ const C = {
 
 export default function UserSidebar() {
   const [isOpen, setIsOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const [user, setUser] = useState(null);
   const [wishlist, setWishlist] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    // Detect mobile for bottom-sheet vs right-drawer
+    const checkMobile = () => setIsMobile(window.innerWidth <= 768);
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
 
   useEffect(() => {
     const handleOpen = () => {
@@ -114,23 +123,61 @@ export default function UserSidebar() {
 
   if (!isOpen) return null;
 
+  // Mobile: bottom-sheet | Desktop: right-drawer
+  const panelStyle = isMobile
+    ? {
+        position: 'fixed',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: '88vh',
+        borderRadius: '20px 20px 0 0',
+        backgroundColor: C.card,
+        borderTop: `1px solid ${C.border}`,
+        display: 'flex',
+        flexDirection: 'column',
+        boxShadow: '0 -8px 40px rgba(0,0,0,0.5)',
+        animation: 'slideUpSheet 0.35s cubic-bezier(0.16, 1, 0.3, 1) both',
+        zIndex: 10001,
+      }
+    : {
+        width: '100%',
+        maxWidth: '440px',
+        height: '100%',
+        backgroundColor: C.card,
+        borderLeft: `1px solid ${C.border}`,
+        display: 'flex',
+        flexDirection: 'column',
+        animation: 'slideInRight 0.4s cubic-bezier(0.16, 1, 0.3, 1) both',
+      };
+
   return (
-    <div 
-      className="fixed inset-0 z-[10000] flex justify-end"
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 10000,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        backdropFilter: 'blur(4px)',
+        display: 'flex',
+        justifyContent: isMobile ? 'flex-end' : 'flex-end',
+        alignItems: isMobile ? 'flex-end' : 'stretch',
+      }}
       onClick={(e) => e.target === e.currentTarget && setIsOpen(false)}
-      style={{ backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }}
     >
       <style>{`
         @keyframes slideInRight {
           from { transform: translateX(100%); }
-          to { transform: translateX(0); }
+          to   { transform: translateX(0); }
         }
-        .sidebar-anim { animation: slideInRight 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+        @keyframes slideUpSheet {
+          from { transform: translateY(100%); }
+          to   { transform: translateY(0); }
+        }
       `}</style>
 
-      <div 
-        className="sidebar-anim w-full max-w-md h-full shadow-2xl flex flex-col"
-        style={{ backgroundColor: C.card, borderLeft: `1px solid ${C.border}` }}
+      <div
+        style={panelStyle}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
