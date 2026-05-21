@@ -1,7 +1,7 @@
 // pages/api/notifications/cron-watchlist.js
 // ============================================================
-// Daily cron — sends fund update emails to all users with
-// saved funds. Runs at 14:00 UTC (7:30 PM IST) on weekdays.
+// Daily cron — sends fund update emails (with news) to all
+// users with saved funds. Runs at 13:00 UTC on weekdays.
 //
 // Security: Bearer CRON_SECRET in Authorization header.
 // Schema:   wishlist uses lead_id (FK → leads.id)
@@ -14,21 +14,287 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
+// ── News query map per fund slug ─────────────────────────────
+const QUERY_MAP = {
+  'ppfas-nasdaq-100':       'Nasdaq 100 technology stocks',
+  'ppfas-sp500':            'S&P 500 US equity market',
+  'dsp-global-equity':      'global equity markets investing',
+  'baroda-bnp-us-smallcap': 'US small cap stocks',
+  'mirae-global-allocation':'global allocation multi-asset funds',
+  'edelweiss-greater-china':'China stock market economy',
+  'hdfc-developed-markets': 'developed markets investing Europe Japan',
+  'kotak-international-reit':'global REIT real estate investment',
+};
+
+// ── Fetch live news from GNews API ──────────────────────────
+async function getNewsForFund(fundName, fundId) {
+  try {
+    const apiKey = process.env.GNEWS_API_KEY;
+    if (!apiKey) {
+      console.log(`[news] No GNEWS_API_KEY — using mock for ${fundId}`);
+      return getMockNews(fundName);
+    }
+
+    const query = QUERY_MAP[fundId] || `${fundName} investment`;
+    const url =
+      `https://gnews.io/api/v4/search?` +
+      `q=${encodeURIComponent(query)}&` +
+      `lang=en&country=us&max=3&` +
+      `token=${apiKey}`;
+
+    const response = await fetch(url, {
+      headers: { 'User-Agent': 'GiftCityTracker/1.0' },
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (!response.ok) {
+      console.warn(`[news] GNews returned ${response.status} for ${fundId}`);
+      return getMockNews(fundName);
+    }
+
+    const data = await response.json();
+
+    if (!data.articles || data.articles.length === 0) {
+      return getMockNews(fundName);
+    }
+
+    return data.articles.slice(0, 3).map(a => ({
+      title:       a.title,
+      summary:     a.description || (a.content ? a.content.substring(0, 160) + '…' : 'Read the full article for more details.'),
+      url:         a.url,
+      source:      a.source?.name || 'News',
+      publishedAt: a.publishedAt
+        ? new Date(a.publishedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+        : '',
+    }));
+
+  } catch (err) {
+    console.error(`[news] Fetch error for ${fundId}:`, err.message);
+    return getMockNews(fundName);
+  }
+}
+
+// ── Mock news fallback (no API key needed) ───────────────────
+function getMockNews(fundName) {
+  const today = new Date().toLocaleDateString('en-IN', {
+    day: 'numeric', month: 'short', year: 'numeric',
+  });
+  return [
+    {
+      title:       `Global markets show resilience — ${fundName} tracking benchmark`,
+      summary:     'International equity markets demonstrated stability amid global macroeconomic conditions. GIFT City outbound funds continue to provide Indian HNI investors diversified USD-denominated exposure.',
+      url:         'https://gift-city-tracker.vercel.app',
+      source:      'Market Update',
+      publishedAt: today,
+    },
+    {
+      title:       'IFSCA strengthens GIFT City framework for outbound investments',
+      summary:     'Regulatory developments continue to support the growth of GIFT City as India\'s premier international financial hub, creating favourable conditions for outbound fund investors.',
+      url:         'https://gift-city-tracker.vercel.app',
+      source:      'GIFT City Update',
+      publishedAt: today,
+    },
+    {
+      title:       'USD-INR exchange rate impact on outbound fund returns',
+      summary:     'Currency movements remain a key factor for GIFT City fund investors. USD-denominated returns provide a natural hedge against long-term rupee depreciation.',
+      url:         'https://gift-city-tracker.vercel.app',
+      source:      'Currency Watch',
+      publishedAt: today,
+    },
+  ];
+}
+
+// ── Build HTML for one news article ─────────────────────────
+function buildArticleHtml(article) {
+  return `
+    <div style="padding:12px 0;border-bottom:1px solid #1A2D4A;">
+      <a href="${article.url}"
+        target="_blank"
+        style="color:#F0EDE6;font-size:14px;font-weight:700;
+          text-decoration:none;display:block;margin-bottom:6px;
+          line-height:1.5;">
+        ${article.title}
+      </a>
+      <p style="color:#8A9BBB;font-size:12px;margin:0 0 6px 0;
+        line-height:1.6;">
+        ${article.summary}
+      </p>
+      <div style="display:flex;gap:12px;align-items:center;">
+        <span style="color:#C5A059;font-size:11px;font-weight:700;
+          text-transform:uppercase;letter-spacing:0.06em;">
+          ${article.source}
+        </span>
+        ${article.publishedAt ? `<span style="color:#52617A;font-size:11px;">${article.publishedAt}</span>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+// ── Build HTML for one fund section ─────────────────────────
+function buildFundSectionHtml(item, fund, newsArticles) {
+  const navValue  = fund?.current_nav || item.last_nav_seen;
+  const navDisplay = navValue ? `$${parseFloat(navValue).toFixed(2)}` : 'N/A';
+  const return1Y  = fund?.return_1y;
+  const returnDisplay = (return1Y !== null && return1Y !== undefined)
+    ? `${return1Y > 0 ? '+' : ''}${return1Y}%`
+    : '—';
+  const returnColor = return1Y > 0 ? '#22C55E' : return1Y < 0 ? '#EF4444' : '#8A9BBB';
+  const newsHtml = newsArticles.map(buildArticleHtml).join('');
+
+  return `
+    <div style="background:#0F1E35;border:1px solid #1A2D4A;
+      border-radius:12px;padding:24px;margin-bottom:20px;">
+
+      <!-- Fund Header: name + NAV -->
+      <div style="display:flex;justify-content:space-between;
+        align-items:flex-start;margin-bottom:16px;
+        flex-wrap:wrap;gap:8px;">
+        <div style="flex:1;min-width:0;">
+          <div style="color:#8A9BBB;font-size:10px;font-weight:700;
+            text-transform:uppercase;letter-spacing:0.1em;
+            margin-bottom:4px;">
+            TRACKED FUND
+          </div>
+          <div style="color:#F0EDE6;font-size:18px;font-weight:700;
+            line-height:1.3;">
+            ${item.fund_name}
+          </div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;">
+          <div style="color:#C5A059;font-size:26px;font-weight:900;
+            font-family:Georgia,serif;line-height:1;">
+            ${navDisplay}
+          </div>
+          <div style="color:${returnColor};font-size:13px;
+            font-weight:700;margin-top:4px;">
+            ${returnDisplay} &nbsp;1Y Return
+          </div>
+        </div>
+      </div>
+
+      <!-- Divider -->
+      <div style="height:1px;background:#1A2D4A;margin:16px 0;"></div>
+
+      <!-- News Section -->
+      <div>
+        <div style="color:#8A9BBB;font-size:10px;font-weight:700;
+          text-transform:uppercase;letter-spacing:0.1em;
+          margin-bottom:12px;">
+          📰 &nbsp;RELATED MARKET NEWS
+        </div>
+        ${newsHtml}
+      </div>
+
+      <!-- Fund CTA -->
+      <div style="margin-top:18px;text-align:center;">
+        <a href="https://gift-city-tracker.vercel.app/fund/${item.fund_id}"
+          target="_blank"
+          style="color:#C5A059;font-size:13px;font-weight:700;
+            text-decoration:none;">
+          View Full Performance &amp; Chart →
+        </a>
+      </div>
+    </div>
+  `;
+}
+
+// ── Build the full email HTML ────────────────────────────────
+function buildFullEmail(firstName, name, items, fundSections, dateLabel) {
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+    <body style="margin:0;padding:0;background:#060E1F;font-family:Arial,Helvetica,sans-serif;">
+
+      <div style="max-width:600px;margin:0 auto;padding:32px 16px;">
+
+        <!-- ── Header ── -->
+        <div style="text-align:center;margin-bottom:32px;">
+          <div style="color:#C5A059;font-size:22px;font-weight:900;
+            letter-spacing:0.08em;">
+            GIFT CITY FUND TRACKER
+          </div>
+          <div style="color:#8A9BBB;font-size:13px;margin-top:4px;">
+            Daily Watchlist Update · ${dateLabel}
+          </div>
+        </div>
+
+        <!-- ── Greeting ── -->
+        <p style="color:#F0EDE6;font-size:16px;margin:0 0 6px 0;">
+          Hi ${firstName},
+        </p>
+        <p style="color:#8A9BBB;font-size:14px;margin:0 0 28px 0;
+          line-height:1.7;">
+          Here is today's update on your ${items.length} tracked
+          GIFT City fund${items.length > 1 ? 's' : ''},
+          including the latest relevant market news.
+        </p>
+
+        <!-- ── Fund Sections ── -->
+        ${fundSections.join('')}
+
+        <!-- ── Consultation CTA ── -->
+        <div style="background:#0F1E35;border:1px solid #1A2D4A;
+          border-radius:12px;padding:28px;text-align:center;
+          margin-top:8px;">
+          <p style="color:#F0EDE6;font-size:16px;font-weight:700;
+            margin:0 0 6px 0;">
+            Want expert advice on your watchlist?
+          </p>
+          <p style="color:#8A9BBB;font-size:13px;
+            margin:0 0 20px 0;line-height:1.6;">
+            Our GIFT City specialists can help you decide
+            when to act on these NAV and market movements.
+          </p>
+          <a href="https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment"
+            target="_blank"
+            style="display:inline-block;background:#C5A059;
+              color:#060E1F;padding:14px 32px;border-radius:8px;
+              font-weight:900;text-decoration:none;font-size:14px;
+              letter-spacing:0.05em;">
+            BOOK FREE CONSULTATION →
+          </a>
+        </div>
+
+        <!-- ── Footer ── -->
+        <div style="text-align:center;margin-top:32px;
+          padding-top:24px;border-top:1px solid #1A2D4A;">
+          <a href="https://gift-city-tracker.vercel.app/watchlist"
+            target="_blank"
+            style="color:#C5A059;font-size:13px;font-weight:700;
+              text-decoration:none;display:block;
+              margin-bottom:12px;">
+            View Your Full Watchlist →
+          </a>
+          <p style="color:#52617A;font-size:11px;margin:0;
+            line-height:1.6;">
+            You receive this because you track funds on
+            Gift City Fund Tracker.<br>
+            © ${new Date().getFullYear()} Thefynprint.
+            All rights reserved.
+          </p>
+        </div>
+
+      </div>
+    </body>
+    </html>
+  `;
+}
+
+// ── Main handler ─────────────────────────────────────────────
 export default async function handler(req, res) {
-  // Only allow POST (Vercel cron uses GET, manual curl uses POST)
   if (req.method !== 'GET' && req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  // ── Security ────────────────────────────────────────────────
+  // ── Auth ─────────────────────────────────────────────────
   const authHeader = req.headers['authorization'];
-  const secret = process.env.CRON_SECRET;
+  const secret     = process.env.CRON_SECRET;
 
   if (!secret) {
     console.error('[cron-watchlist] CRON_SECRET not configured');
     return res.status(500).json({ error: 'Server misconfiguration' });
   }
-
   if (authHeader !== `Bearer ${secret}`) {
     console.warn('[cron-watchlist] Unauthorized attempt blocked');
     return res.status(401).json({ error: 'Unauthorized' });
@@ -43,8 +309,7 @@ export default async function handler(req, res) {
   try {
     console.log('[cron-watchlist] === DAILY FUND UPDATE CRON STARTED ===');
 
-    // 1. Get all verified leads that have at least one wishlist item
-    //    Join: leads → wishlist via lead_id
+    // 1. Verified leads
     const { data: leads, error: leadsError } = await supabase
       .from('leads')
       .select('id, email, display_name, name')
@@ -55,23 +320,20 @@ export default async function handler(req, res) {
       return res.status(200).json({ message: 'No verified leads', sent_to: 0 });
     }
 
-    // 2. Get all wishlist items (keyed by lead_id)
+    // 2. All wishlist items
     const { data: allWishlist, error: wError } = await supabase
       .from('wishlist')
       .select('lead_id, fund_id, fund_name, last_nav_seen');
 
     if (wError) throw wError;
 
-    // Build a map: lead_id → [wishlist items]
     const wishlistByLead = {};
     (allWishlist || []).forEach(item => {
-      if (!wishlistByLead[item.lead_id]) {
-        wishlistByLead[item.lead_id] = [];
-      }
+      if (!wishlistByLead[item.lead_id]) wishlistByLead[item.lead_id] = [];
       wishlistByLead[item.lead_id].push(item);
     });
 
-    // 3. Get all active funds for live NAV + returns
+    // 3. All active funds (correct DB columns)
     const { data: funds, error: fError } = await supabase
       .from('funds')
       .select('id, slug, name, current_nav, return_1y');
@@ -79,131 +341,42 @@ export default async function handler(req, res) {
     if (fError) throw fError;
 
     const fundMap = {};
-    (funds || []).forEach(f => {
-      fundMap[f.slug] = f;  // wishlist.fund_id is the slug
-    });
+    (funds || []).forEach(f => { fundMap[f.slug] = f; });
 
     let sentCount = 0;
     let skipCount = 0;
     const dateLabel = new Date().toLocaleDateString('en-IN', {
-      day: 'numeric', month: 'short', year: 'numeric'
+      day: 'numeric', month: 'short', year: 'numeric',
     });
+    const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
+    const fromName  = process.env.RESEND_FROM_NAME  || 'GIFT City Fund Tracker';
 
     // 4. Email each lead that has saved funds
     for (const lead of leads) {
       const items = wishlistByLead[lead.id];
-      if (!items || items.length === 0) {
-        skipCount++;
-        continue;
-      }
+      if (!items || items.length === 0) { skipCount++; continue; }
 
-      const name = lead.display_name || lead.name || 'Investor';
+      const name      = lead.display_name || lead.name || 'Investor';
       const firstName = name.split(' ')[0];
 
-      // Build fund rows HTML
-      const fundRows = items.map(item => {
-        const fund = fundMap[item.fund_id];
-        const navValue = fund?.current_nav || item.last_nav_seen;
-        const navDisplay = navValue ? `$${parseFloat(navValue).toFixed(2)}` : 'N/A';
-        const return1Y = fund?.return_1y;
-        const returnDisplay = (return1Y !== null && return1Y !== undefined)
-          ? `${return1Y > 0 ? '+' : ''}${return1Y}%`
-          : 'N/A';
-        const returnColor = return1Y > 0 ? '#22C55E' : return1Y < 0 ? '#EF4444' : '#8A9BBB';
+      // Build per-fund sections (fetch news for each)
+      const fundSections = [];
+      for (const item of items) {
+        const fund    = fundMap[item.fund_id];
+        const news    = await getNewsForFund(item.fund_name, item.fund_id);
+        fundSections.push(buildFundSectionHtml(item, fund, news));
+      }
 
-        return `
-          <tr>
-            <td style="padding:14px 16px;border-bottom:1px solid #1A2D4A;
-              color:#F0EDE6;font-size:15px;">
-              ${item.fund_name}
-            </td>
-            <td style="padding:14px 16px;border-bottom:1px solid #1A2D4A;
-              color:#C5A059;font-weight:700;font-size:17px;text-align:center;">
-              ${navDisplay}
-            </td>
-            <td style="padding:14px 16px;border-bottom:1px solid #1A2D4A;
-              color:${returnColor};font-weight:700;text-align:center;">
-              ${returnDisplay}
-            </td>
-          </tr>
-        `;
-      }).join('');
-
-      const emailHtml = `
-        <div style="font-family:sans-serif;max-width:600px;margin:0 auto;
-          background:#060E1F;color:#F0EDE6;padding:40px;border-radius:12px;">
-
-          <h2 style="color:#C5A059;margin:0 0 4px;font-size:24px;">
-            GIFT City Fund Tracker
-          </h2>
-          <p style="color:#8A9BBB;margin:0 0 32px;font-size:13px;">
-            Daily Fund Update · ${dateLabel}
-          </p>
-
-          <p style="font-size:16px;margin-bottom:8px;">Hi ${firstName},</p>
-          <p style="color:#8A9BBB;margin-bottom:28px;font-size:15px;">
-            Here is today's update on your ${items.length} tracked
-            GIFT City fund${items.length > 1 ? 's' : ''}.
-          </p>
-
-          <table style="width:100%;border-collapse:collapse;
-            background:#0F1E35;border-radius:8px;overflow:hidden;">
-            <thead>
-              <tr style="background:#1A2D4A;">
-                <th style="padding:12px 16px;text-align:left;color:#8A9BBB;
-                  font-size:11px;text-transform:uppercase;letter-spacing:0.1em;">
-                  Fund
-                </th>
-                <th style="padding:12px 16px;text-align:center;color:#8A9BBB;
-                  font-size:11px;text-transform:uppercase;letter-spacing:0.1em;">
-                  Current NAV
-                </th>
-                <th style="padding:12px 16px;text-align:center;color:#8A9BBB;
-                  font-size:11px;text-transform:uppercase;letter-spacing:0.1em;">
-                  1Y Return
-                </th>
-              </tr>
-            </thead>
-            <tbody>${fundRows}</tbody>
-          </table>
-
-          <div style="margin-top:32px;padding:24px;background:#0F1E35;
-            border-radius:8px;border:1px solid #1A2D4A;text-align:center;">
-            <p style="color:#8A9BBB;margin-bottom:16px;font-size:14px;">
-              Want personalised advice on your watchlist?
-            </p>
-            <a href="https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment"
-              style="background:#C5A059;color:#060E1F;padding:14px 32px;
-              border-radius:8px;font-weight:700;text-decoration:none;
-              font-size:14px;display:inline-block;">
-              Book Free Consultation →
-            </a>
-          </div>
-
-          <hr style="border-color:#1A2D4A;margin:32px 0;">
-          <p style="color:#8A9BBB;font-size:12px;text-align:center;margin:0;">
-            You are receiving this because you saved funds on GIFT City Tracker.
-            <br>
-            <a href="https://gift-city-tracker.vercel.app/watchlist"
-              style="color:#C5A059;">View your watchlist</a>
-          </p>
-        </div>
-      `;
-
-      const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-      const fromName  = process.env.RESEND_FROM_NAME  || 'GIFT City Fund Tracker';
+      const emailHtml = buildFullEmail(firstName, name, items, fundSections, dateLabel);
 
       const emailRes = await fetch('https://api.resend.com/emails', {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          from: `${fromName} <${fromEmail}>`,
-          to: [lead.email],
+          from:    `${fromName} <${fromEmail}>`,
+          to:      [lead.email],
           subject: `Your GIFT City Fund Update — ${dateLabel}`,
-          html: emailHtml,
+          html:    emailHtml,
         }),
       });
 
@@ -213,18 +386,18 @@ export default async function handler(req, res) {
         continue;
       }
 
-      // Log notification in Supabase
+      // Log notification
       await supabase.from('notifications').insert({
-        lead_id: lead.id,
-        type: 'daily_update',
-        title: 'Daily Fund Update Sent',
-        message: `Email sent for ${items.length} tracked fund(s)`,
-        is_read: false,
+        lead_id:    lead.id,
+        type:       'daily_update',
+        title:      'Daily Fund Update Sent',
+        message:    `Email with NAV + news sent for ${items.length} tracked fund(s)`,
+        is_read:    false,
         created_at: new Date().toISOString(),
       });
 
       sentCount++;
-      console.log(`[cron-watchlist] Sent update to ${lead.email} (${items.length} funds)`);
+      console.log(`[cron-watchlist] Sent to ${lead.email} (${items.length} funds)`);
     }
 
     const summary = {
@@ -232,6 +405,7 @@ export default async function handler(req, res) {
       sent_to: sentCount,
       skipped_no_funds: skipCount,
       total_verified_leads: leads.length,
+      gnews_enabled: !!process.env.GNEWS_API_KEY,
       timestamp: new Date().toISOString(),
     };
 
