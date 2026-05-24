@@ -62,16 +62,18 @@ export default async function handler(req, res) {
 
     if (upsertError) throw upsertError;
 
-    // ── Dev: print OTP to terminal, skip email ───────────────────────
+    // ── Dev: print OTP to terminal ───────────────────────
     if (process.env.NODE_ENV === 'development') {
       console.log(`[OTP DEV] ✅ Code for ${cleanEmail}: ${otp}`);
       console.log(`[OTP DEV] ⏱ Expires at: ${expiresAt.toISOString()}`);
-      return res.status(200).json({ success: true });
     }
 
-    // ── Production: send real email via Resend ───────────────────────
+    // ── Send real email if RESEND_API_KEY is configured ───────────────────────
     const apiKey = process.env.RESEND_API_KEY;
     if (!apiKey) {
+      if (process.env.NODE_ENV === 'development') {
+        return res.status(200).json({ success: true, devMode: true });
+      }
       console.error('[send-otp] RESEND_API_KEY is not set in environment');
       return res.status(500).json({ error: 'Email service not configured' });
     }
