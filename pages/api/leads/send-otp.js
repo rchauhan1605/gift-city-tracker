@@ -105,8 +105,8 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true });
 
   } catch (err) {
-    console.error('[send-otp] Unexpected error:', err);
-    return res.status(500).json({ error: 'Internal Server Error' });
+    console.error('[send-otp] Full error:', err);
+    return res.status(500).json({ error: err.message || 'Internal Server Error' });
   }
 }
 
