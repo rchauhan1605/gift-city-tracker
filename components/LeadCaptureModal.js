@@ -151,7 +151,7 @@ export default function LeadCaptureModal() {
       setMode('new')
       const timer = setTimeout(() => {
         setShow(true)
-      }, 5000)
+      }, 25000)
       return () => clearTimeout(timer)
     } else {
       // Registered users: Show log in pop-up after 20 seconds
@@ -160,7 +160,7 @@ export default function LeadCaptureModal() {
       setName(storedUser.name || '')
       const timer = setTimeout(() => {
         setShow(true)
-      }, 20000)
+      }, 25000)
       return () => clearTimeout(timer)
     }
   }, [router.pathname])
