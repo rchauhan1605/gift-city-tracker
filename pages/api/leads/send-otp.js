@@ -94,7 +94,7 @@ export default async function handler(req, res) {
 
     const { data: emailData, error: emailError } = 
       await resend.emails.send({
-        from: `${process.env.RESEND_FROM_NAME} <${process.env.RESEND_FROM_EMAIL}>`,
+        from: `${fromName} <${fromEmail}>`,
         to: cleanEmail,
         subject: `${otp} is your Gift City Tracker code`,
         html: `
