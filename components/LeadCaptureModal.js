@@ -123,46 +123,40 @@ export default function LeadCaptureModal() {
 
   // ── Main initialisation — runs only client-side ───────────────────────────
   useEffect(() => {
-    if (router.pathname.startsWith('/admin')) {
-      return
-    }
-    
+    if (typeof window === 'undefined') return
+    if (router.pathname.startsWith('/admin')) return
+
     const storedUser = getStoredUser()
+
+    // If user is already verified and session is active, show welcome pill
+    if (storedUser && !needsReVerification(storedUser)) {
+      setMode('welcome')
+      setShow(true)
+      const hideTimer = setTimeout(() => {
+        setShow(false)
+      }, 3000)
+      return () => clearTimeout(hideTimer)
+    }
+
+    // Block if already captured
+    const captured = localStorage.getItem('gcf_lead_captured')
+    if (captured === 'true') return
+
+    // Block if dismissed recently (3 days)
     const dismissed = localStorage.getItem('gcf_lead_dismissed')
-    
     if (dismissed) {
       const threeDays = 3 * 24 * 60 * 60 * 1000
       const timeSince = Date.now() - parseInt(dismissed)
-      if (timeSince < threeDays) {
-        console.warn('⚠️ MODAL BLOCKED: Dismissed recently. Clear localStorage or open an Incognito window to reset for testing!')
-        return
-      }
+      if (timeSince < threeDays) return
     }
-    
-    const captured = localStorage.getItem('gcf_lead_captured')
-    
-    if (captured) {
-      console.warn('⚠️ MODAL BLOCKED: Already registered. Clear localStorage or open an Incognito window to reset for testing!')
-      return
-    }
-    
-    if (!storedUser) {
-      // 1st time users: Show register pop-up after 5 seconds
-      setMode('new')
-      const timer = setTimeout(() => {
-        setShow(true)
-      }, 25000)
-      return () => clearTimeout(timer)
-    } else {
-      // Registered users: Show log in pop-up after 20 seconds
-      setMode('re-verify')
-      setEmail(storedUser.email)
-      setName(storedUser.name || '')
-      const timer = setTimeout(() => {
-        setShow(true)
-      }, 25000)
-      return () => clearTimeout(timer)
-    }
+
+    // Modal appears at exactly 25 seconds
+    const DELAY = 25000
+    const timer = setTimeout(() => {
+      setShow(true)
+    }, DELAY)
+
+    return () => clearTimeout(timer)
   }, [router.pathname])
 
   // ── Auto-close for 1st time users after 40 seconds ────────────────────────
@@ -188,9 +182,15 @@ export default function LeadCaptureModal() {
 
   // ── Listen for imperative trigger from Header "Sign In" ───────────────────
   useEffect(() => {
-    const open = () => { setStep('details'); setMode('new'); setShow(true); };
-    window.addEventListener('gcf-show-modal', open);
-    return () => window.removeEventListener('gcf-show-modal', open);
+    const handleShowModal = () => {
+      const captured = localStorage.getItem('gcf_lead_captured')
+      if (captured === 'true') return
+      setStep('details'); 
+      setMode('new'); 
+      setShow(true);
+    };
+    window.addEventListener('gcf-show-modal', handleShowModal);
+    return () => window.removeEventListener('gcf-show-modal', handleShowModal);
   }, []);
 
   // ── OTP resend countdown ──────────────────────────────────────────────────

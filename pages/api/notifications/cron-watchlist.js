@@ -373,7 +373,7 @@ export default async function handler(req, res) {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          from:    `${fromName} <${fromEmail}>`,
+          from:    `Gift City Fund Tracker <${process.env.RESEND_FROM_EMAIL}>`,
           to:      [lead.email],
           subject: `Your GIFT City Fund Update — ${dateLabel}`,
           html:    emailHtml,
