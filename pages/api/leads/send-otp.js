@@ -1,10 +1,29 @@
 import { createClient } from '@supabase/supabase-js'
-import { Resend } from 'resend'
+import * as SibApiV3Sdk from '@getbrevo/brevo'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
   process.env.SUPABASE_SERVICE_ROLE_KEY
 )
+
+async function sendEmailBrevo(to, subject, html) {
+  const defaultClient = SibApiV3Sdk.ApiClient.instance
+  const apiKey = defaultClient.authentications['api-key']
+  apiKey.apiKey = process.env.BREVO_API_KEY
+
+  const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi()
+  const sendSmtpEmail = new SibApiV3Sdk.SendSmtpEmail()
+
+  sendSmtpEmail.subject = subject
+  sendSmtpEmail.htmlContent = html
+  sendSmtpEmail.sender = {
+    name: process.env.BREVO_FROM_NAME || 'Gift City Fund Tracker',
+    email: process.env.BREVO_FROM_EMAIL || 'r.chauhan1605@gmail.com'
+  }
+  sendSmtpEmail.to = [{ email: to }]
+
+  await apiInstance.sendTransacEmail(sendSmtpEmail)
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -35,7 +54,7 @@ export default async function handler(req, res) {
 
   console.log(`[OTP] Request for: ${cleanEmail}`)
   console.log(`[OTP] NODE_ENV: ${process.env.NODE_ENV}`)
-  console.log(`[OTP] RESEND_API_KEY exists: ${!!process.env.RESEND_API_KEY}`)
+  console.log(`[OTP] BREVO_API_KEY exists: ${!!process.env.BREVO_API_KEY}`)
 
   try {
     // Save OTP to database
@@ -73,31 +92,12 @@ export default async function handler(req, res) {
       })
     }
 
-    // Production - send real email
-    const resendKey = process.env.RESEND_API_KEY
-    if (!resendKey) {
-      console.error('[OTP] RESEND_API_KEY missing')
-      return res.status(500).json({ 
-        error: 'Email service not configured' 
-      })
-    }
-
-    const resend = new Resend(resendKey)
-
-    const fromEmail = process.env.RESEND_FROM_EMAIL || 
-      'onboarding@resend.dev'
-    const fromName = process.env.RESEND_FROM_NAME || 
-      'Gift City Tracker'
-
-    console.log(`[OTP] Sending from: ${fromEmail}`)
-    console.log(`[OTP] Sending to: ${cleanEmail}`)
-
-    const { data: emailData, error: emailError } = 
-      await resend.emails.send({
-        from: `${fromName} <${fromEmail}>`,
-        to: cleanEmail,
-        subject: `${otp} is your Gift City Tracker code`,
-        html: `
+    // Production - send real email via Brevo
+    try {
+      await sendEmailBrevo(
+        cleanEmail,
+        `${otp} is your Gift City Tracker code`,
+        `
           <!DOCTYPE html>
           <html>
           <body style="margin:0;padding:20px;
@@ -157,21 +157,17 @@ export default async function handler(req, res) {
           </body>
           </html>
         `
+      )
+      console.log('[OTP] Email sent via Brevo')
+      return res.status(200).json({ 
+        success: true 
       })
-
-    if (emailError) {
-      console.error('[OTP] Resend error:', 
-        JSON.stringify(emailError))
+    } catch (emailError) {
+      console.error('[OTP] Brevo error:', emailError)
       return res.status(500).json({ 
-        error: 'Failed to send email: ' + 
-          (emailError.message || JSON.stringify(emailError))
+        error: 'Failed to send email: ' + (emailError.message || 'Unknown Brevo error')
       })
     }
-
-    console.log('[OTP] Email sent:', emailData?.id)
-    return res.status(200).json({ 
-      success: true 
-    })
 
   } catch (err) {
     console.error('[OTP] Unexpected error:', err)

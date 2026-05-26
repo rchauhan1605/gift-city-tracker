@@ -8,11 +8,31 @@
 // ============================================================
 
 import { createClient } from '@supabase/supabase-js';
+import * as SibApiV3Sdk from '@getbrevo/brevo';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
+
+async function sendEmailBrevo(to, subject, html) {
+  const defaultClient = SibApiV3Sdk.ApiClient.instance
+  const apiKey = defaultClient.authentications['api-key']
+  apiKey.apiKey = process.env.BREVO_API_KEY
+
+  const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi()
+  const sendSmtpEmail = new SibApiV3Sdk.SendSmtpEmail()
+
+  sendSmtpEmail.subject = subject
+  sendSmtpEmail.htmlContent = html
+  sendSmtpEmail.sender = {
+    name: process.env.BREVO_FROM_NAME || 'Gift City Fund Tracker',
+    email: process.env.BREVO_FROM_EMAIL || 'r.chauhan1605@gmail.com'
+  }
+  sendSmtpEmail.to = [{ email: to }]
+
+  await apiInstance.sendTransacEmail(sendSmtpEmail)
+}
 
 // ── News query map per fund slug ─────────────────────────────
 const QUERY_MAP = {
@@ -300,10 +320,10 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    console.error('[cron-watchlist] RESEND_API_KEY not configured');
-    return res.status(500).json({ error: 'RESEND_API_KEY not set' });
+  const brevoApiKey = process.env.BREVO_API_KEY;
+  if (!brevoApiKey) {
+    console.error('[cron-watchlist] BREVO_API_KEY not configured');
+    return res.status(500).json({ error: 'BREVO_API_KEY not set' });
   }
 
   try {
@@ -348,8 +368,6 @@ export default async function handler(req, res) {
     const dateLabel = new Date().toLocaleDateString('en-IN', {
       day: 'numeric', month: 'short', year: 'numeric',
     });
-    const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-    const fromName  = process.env.RESEND_FROM_NAME  || 'GIFT City Fund Tracker';
 
     // 4. Email each lead that has saved funds
     for (const lead of leads) {
@@ -369,35 +387,28 @@ export default async function handler(req, res) {
 
       const emailHtml = buildFullEmail(firstName, name, items, fundSections, dateLabel);
 
-      const emailRes = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from:    `${fromName} <${fromEmail}>`,
-          to:      [lead.email],
-          subject: `Your GIFT City Fund Update — ${dateLabel}`,
-          html:    emailHtml,
-        }),
-      });
+      try {
+        await sendEmailBrevo(
+          lead.email,
+          `Your GIFT City Fund Update — ${dateLabel}`,
+          emailHtml
+        );
 
-      if (!emailRes.ok) {
-        const errBody = await emailRes.text();
-        console.error(`[cron-watchlist] Resend failed for ${lead.email} (${emailRes.status}):`, errBody);
-        continue;
+        // Log notification
+        await supabase.from('notifications').insert({
+          lead_id:    lead.id,
+          type:       'daily_update',
+          title:      'Daily Fund Update Sent',
+          message:    `Email with NAV + news sent for ${items.length} tracked fund(s)`,
+          is_read:    false,
+          created_at: new Date().toISOString(),
+        });
+
+        sentCount++;
+        console.log(`[cron-watchlist] Sent via Brevo to ${lead.email} (${items.length} funds)`);
+      } catch (brevoErr) {
+        console.error(`[cron-watchlist] Brevo failed for ${lead.email}:`, brevoErr.message || brevoErr);
       }
-
-      // Log notification
-      await supabase.from('notifications').insert({
-        lead_id:    lead.id,
-        type:       'daily_update',
-        title:      'Daily Fund Update Sent',
-        message:    `Email with NAV + news sent for ${items.length} tracked fund(s)`,
-        is_read:    false,
-        created_at: new Date().toISOString(),
-      });
-
-      sentCount++;
-      console.log(`[cron-watchlist] Sent to ${lead.email} (${items.length} funds)`);
     }
 
     const summary = {
