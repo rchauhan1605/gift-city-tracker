@@ -8,7 +8,8 @@
 // ============================================================
 
 import { createClient } from '@supabase/supabase-js';
-const SibApiV3Sdk = require('@getbrevo/brevo');
+const Brevo = require('@getbrevo/brevo');
+const SibApiV3Sdk = Brevo.default || Brevo;
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
