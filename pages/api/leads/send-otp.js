@@ -90,6 +90,13 @@ export default async function handler(req, res) {
     }
 
     // Production - send real email via Brevo
+    if (!process.env.BREVO_API_KEY) {
+      console.error('[OTP] BREVO_API_KEY missing')
+      return res.status(500).json({ 
+        error: 'Email service not configured (API key missing)' 
+      })
+    }
+
     try {
       await sendEmailBrevo(
         cleanEmail,
@@ -161,8 +168,9 @@ export default async function handler(req, res) {
       })
     } catch (emailError) {
       console.error('[OTP] Brevo error:', emailError)
+      const errorMsg = emailError.response?.data?.message || emailError.message || 'Unknown Brevo error'
       return res.status(500).json({ 
-        error: 'Failed to send email: ' + (emailError.message || 'Unknown Brevo error')
+        error: 'Failed to send email: ' + errorMsg
       })
     }
 
