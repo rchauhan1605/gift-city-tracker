@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { ApiClient, TransactionalEmailsApi, SendSmtpEmail } from '@getbrevo/brevo'
+const { BrevoClient } = require('@getbrevo/brevo')
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -7,22 +7,19 @@ const supabase = createClient(
 )
 
 async function sendEmailBrevo(to, subject, html) {
-  const defaultClient = ApiClient.instance
-  const apiKey = defaultClient.authentications['api-key']
-  apiKey.apiKey = process.env.BREVO_API_KEY
+  const client = new BrevoClient({
+    apiKey: process.env.BREVO_API_KEY
+  })
 
-  const apiInstance = new TransactionalEmailsApi()
-  const sendSmtpEmail = new SendSmtpEmail()
-
-  sendSmtpEmail.subject = subject
-  sendSmtpEmail.htmlContent = html
-  sendSmtpEmail.sender = {
-    name: process.env.BREVO_FROM_NAME || 'Gift City Fund Tracker',
-    email: process.env.BREVO_FROM_EMAIL || 'r.chauhan1605@gmail.com'
-  }
-  sendSmtpEmail.to = [{ email: to }]
-
-  await apiInstance.sendTransacEmail(sendSmtpEmail)
+  await client.transactionalEmails.sendTransacEmail({
+    subject: subject,
+    htmlContent: html,
+    sender: {
+      name: process.env.BREVO_FROM_NAME || 'Gift City Fund Tracker',
+      email: process.env.BREVO_FROM_EMAIL || 'r.chauhan1605@gmail.com'
+    },
+    to: [{ email: to }]
+  })
 }
 
 export default async function handler(req, res) {
