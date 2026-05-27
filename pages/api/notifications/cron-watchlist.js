@@ -404,7 +404,8 @@ export default async function handler(req, res) {
         sentCount++;
         console.log(`[cron-watchlist] Sent via Brevo to ${lead.email} (${items.length} funds)`);
       } catch (brevoErr) {
-        console.error(`[cron-watchlist] Brevo failed for ${lead.email}:`, brevoErr.message || brevoErr);
+        const errorMsg = brevoErr.response?.data?.message || brevoErr.message || 'Unknown Brevo error'
+        console.error(`[cron-watchlist] Brevo failed for ${lead.email}:`, errorMsg);
       }
     }
 
