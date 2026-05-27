@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import * as SibApiV3Sdk from '@getbrevo/brevo'
+const SibApiV3Sdk = require('@getbrevo/brevo')
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
