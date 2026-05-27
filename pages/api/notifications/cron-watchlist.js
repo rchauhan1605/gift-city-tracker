@@ -8,8 +8,7 @@
 // ============================================================
 
 import { createClient } from '@supabase/supabase-js';
-const Brevo = require('@getbrevo/brevo');
-const SibApiV3Sdk = Brevo.default || Brevo;
+import { ApiClient, TransactionalEmailsApi, SendSmtpEmail } from '@getbrevo/brevo';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -17,12 +16,12 @@ const supabase = createClient(
 );
 
 async function sendEmailBrevo(to, subject, html) {
-  const defaultClient = SibApiV3Sdk.ApiClient.instance
+  const defaultClient = ApiClient.instance
   const apiKey = defaultClient.authentications['api-key']
   apiKey.apiKey = process.env.BREVO_API_KEY
 
-  const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi()
-  const sendSmtpEmail = new SibApiV3Sdk.SendSmtpEmail()
+  const apiInstance = new TransactionalEmailsApi()
+  const sendSmtpEmail = new SendSmtpEmail()
 
   sendSmtpEmail.subject = subject
   sendSmtpEmail.htmlContent = html
