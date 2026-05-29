@@ -151,7 +151,7 @@ export default function LeadCaptureModal() {
     }
 
     // Modal appears at exactly 25 seconds
-    const DELAY = 25000
+    const DELAY = 7000
     const timer = setTimeout(() => {
       setShow(true)
     }, DELAY)
