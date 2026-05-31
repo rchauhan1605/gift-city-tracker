@@ -15,7 +15,7 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-async function sendEmailBrevo(to, subject, html) {
+async function sendEmailBrevo(to, subject, html, text) {
   const client = new BrevoClient({
     apiKey: process.env.BREVO_API_KEY
   })
@@ -23,11 +23,18 @@ async function sendEmailBrevo(to, subject, html) {
   await client.transactionalEmails.sendTransacEmail({
     subject: subject,
     htmlContent: html,
+    textContent: text,          // plain-text avoids Promotions tab
     sender: {
-      name: process.env.BREVO_FROM_NAME || 'Gift City Fund Tracker',
+      name: 'Rahul from Gift City Tracker',
       email: process.env.BREVO_FROM_EMAIL || 'giftcitytracker@gmail.com'
     },
-    to: [{ email: to }]
+    to: [{ email: to }],
+    headers: {
+      // signals transactional mail to Gmail
+      'List-Unsubscribe': '<https://gift-city-tracker.vercel.app/watchlist>',
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      'X-Entity-Ref-ID': `giftcity-watchlist-${Date.now()}`,
+    },
   })
 }
 
@@ -250,28 +257,15 @@ function buildFullEmail(firstName, name, items, fundSections, dateLabel) {
         <!-- ── Fund Sections ── -->
         ${fundSections.join('')}
 
-        <!-- ── Consultation CTA ── -->
-        <div style="background:#0F1E35;border:1px solid #1A2D4A;
-          border-radius:12px;padding:28px;text-align:center;
-          margin-top:8px;">
-          <p style="color:#F0EDE6;font-size:16px;font-weight:700;
-            margin:0 0 6px 0;">
-            Want expert advice on your watchlist?
-          </p>
-          <p style="color:#8A9BBB;font-size:13px;
-            margin:0 0 20px 0;line-height:1.6;">
-            Our GIFT City specialists can help you decide
-            when to act on these NAV and market movements.
-          </p>
+        <!-- ── Consultation note (plain link, not a button) ── -->
+        <p style="color:#8A9BBB;font-size:13px;text-align:center;
+          margin:8px 0 0 0;line-height:1.6;">
+          Have questions about these funds?
           <a href="https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment"
-            target="_blank"
-            style="display:inline-block;background:#C5A059;
-              color:#060E1F;padding:14px 32px;border-radius:8px;
-              font-weight:900;text-decoration:none;font-size:14px;
-              letter-spacing:0.05em;">
-            BOOK FREE CONSULTATION →
+            target="_blank" style="color:#C5A059;text-decoration:none;font-weight:700;">
+            Book a free call with a GIFT City specialist →
           </a>
-        </div>
+        </p>
 
         <!-- ── Footer ── -->
         <div style="text-align:center;margin-top:32px;
@@ -384,11 +378,33 @@ export default async function handler(req, res) {
 
       const emailHtml = buildFullEmail(firstName, name, items, fundSections, dateLabel);
 
+      // Plain-text version — key for avoiding Gmail Promotions tab
+      const emailText = [
+        `Hi ${firstName},`,
+        ``,
+        `Here is today's update on your ${items.length} tracked GIFT City fund${items.length > 1 ? 's' : ''}.`,
+        ``,
+        ...items.map(item => {
+          const fund = fundMap[item.fund_id];
+          const nav  = fund?.current_nav ? `$${parseFloat(fund.current_nav).toFixed(2)}` : 'N/A';
+          const ret  = (fund?.return_1y != null) ? `${fund.return_1y > 0 ? '+' : ''}${fund.return_1y}% (1Y)` : 'N/A';
+          return `• ${item.fund_name}\n  NAV: ${nav}  |  1Y Return: ${ret}\n  https://gift-city-tracker.vercel.app/fund/${item.fund_id}`;
+        }),
+        ``,
+        `View your full watchlist: https://gift-city-tracker.vercel.app/watchlist`,
+        ``,
+        `Have questions? Book a free call: https://thefynprint.com/login?returnUrl=%2Fassistance-flow%2Fglobal-investment`,
+        ``,
+        `— Rahul, Gift City Fund Tracker`,
+        `© ${new Date().getFullYear()} Thefynprint. You receive this because you track funds on Gift City Fund Tracker.`,
+      ].join('\n');
+
       try {
         await sendEmailBrevo(
           lead.email,
-          `Your GIFT City Fund Update — ${dateLabel}`,
-          emailHtml
+          `${firstName}, your ${items.length} GIFT City fund update — ${dateLabel}`,
+          emailHtml,
+          emailText
         );
 
         // Log notification
