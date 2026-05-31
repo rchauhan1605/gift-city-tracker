@@ -6,20 +6,24 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY
 )
 
-async function sendEmailBrevo(to, subject, html) {
+async function sendEmailBrevo(to, subject, html, text) {
   const client = new BrevoClient({
     apiKey: process.env.BREVO_API_KEY
   })
 
-  await client.transactionalEmails.sendTransacEmail({
+  const result = await client.transactionalEmails.sendTransacEmail({
     subject: subject,
     htmlContent: html,
+    textContent: text,
     sender: {
       name: process.env.BREVO_FROM_NAME || 'Gift City Fund Tracker',
       email: process.env.BREVO_FROM_EMAIL || 'r.chauhan1605@gmail.com'
     },
     to: [{ email: to }]
   })
+  
+  console.log('[OTP] Brevo result:', JSON.stringify(result))
+  return result
 }
 
 export default async function handler(req, res) {
@@ -160,7 +164,8 @@ export default async function handler(req, res) {
             </div>
           </body>
           </html>
-        `
+        `,
+        `Your Gift City Tracker OTP is: ${otp}. Valid for 10 minutes.`
       )
       console.log('[OTP] Email sent via Brevo')
       return res.status(200).json({ 
