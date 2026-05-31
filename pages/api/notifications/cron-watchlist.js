@@ -25,7 +25,7 @@ async function sendEmailBrevo(to, subject, html) {
     htmlContent: html,
     sender: {
       name: process.env.BREVO_FROM_NAME || 'Gift City Fund Tracker',
-      email: process.env.BREVO_FROM_EMAIL || 'r.chauhan1605@gmail.com'
+      email: process.env.BREVO_FROM_EMAIL || 'giftcitytracker@gmail.com'
     },
     to: [{ email: to }]
   })
